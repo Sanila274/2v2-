@@ -333,6 +333,37 @@
     if (App.screen === 'lobby' && App.game === 'versus' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) switchTeam();
   });
   window.addEventListener('keyup', e => keys.delete(e.code));
+
+  /* ---------- touch controls (phones / tablets) ---------- */
+  const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+  if (isTouch) document.body.classList.add('touch');
+  const tcodes = () => App.net === 'local' ? { u: 'KeyW', d: 'KeyS', l: 'KeyA', r: 'KeyD', g: 'KeyF', a: 'KeyG' } : { u: 'ArrowUp', d: 'ArrowDown', l: 'ArrowLeft', r: 'ArrowRight', g: 'Space', a: 'KeyX' };
+  const press = c => { if (!keys.has(c)) tapped.add(c); keys.add(c); }, release = c => keys.delete(c);
+  (() => {
+    const stick = $('#stick'), knob = $('#knob'); let pid = null, dirs = [];
+    const setDirs = nd => { const C = tcodes(); dirs.filter(d => !nd.includes(d)).forEach(d => release(C[d])); nd.filter(d => !dirs.includes(d)).forEach(d => press(C[d])); dirs = nd; };
+    const move = e => {
+      const r = stick.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2;
+      let dx = e.clientX - cx, dy = e.clientY - cy; const m = Math.hypot(dx, dy); if (m > R) { dx = dx / m * R; dy = dy / m * R; }
+      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      const nd = []; if (m > R * 0.28) { const a = Math.atan2(dy, dx), s8 = Math.round(a / (Math.PI / 4)); // 8 directions
+        if ([-1, 0, 1].includes(s8)) nd.push('r'); if ([3, 4, -4, -3].includes(s8)) nd.push('l'); if ([1, 2, 3].includes(s8)) nd.push('d'); if ([-1, -2, -3].includes(s8)) nd.push('u'); }
+      setDirs(nd);
+    };
+    stick.addEventListener('pointerdown', e => { pid = e.pointerId; stick.setPointerCapture(pid); Sfx.ensure(); move(e); e.preventDefault(); });
+    stick.addEventListener('pointermove', e => { if (e.pointerId === pid) move(e); });
+    const end = e => { if (e.pointerId !== pid) return; pid = null; knob.style.transform = ''; setDirs([]); };
+    stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
+    $$('#tbtns .tb').forEach(b => {
+      const k = () => tcodes()[b.dataset.act];
+      b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); Sfx.ensure(); press(k()); b.classList.add('on'); e.preventDefault(); });
+      const up = () => { release(k()); b.classList.remove('on'); };
+      b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+    });
+    $('#tPause').addEventListener('click', () => { if (App.scene) togglePause(); });
+    $('#tFull').addEventListener('click', () => { const d = document.documentElement; try { if (document.fullscreenElement) document.exitFullscreen(); else (d.requestFullscreen || d.webkitRequestFullscreen).call(d); screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} });
+    document.addEventListener('contextmenu', e => { if (e.target.closest('#touch')) e.preventDefault(); });
+  })();
   window.addEventListener('blur', () => keys.clear());
   function togglePause() {
     const on = !$('#pause').classList.contains('show');

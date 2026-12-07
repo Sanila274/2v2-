@@ -18,6 +18,9 @@ A cozy co-op cooking adventure for 1–4 players, in English and 中文.
 | Chop / wash / spray | X | G | L or Shift |
 | Pause | Esc | Esc | Esc |
 
+## Phones and tablets
+Turn the phone sideways. A joystick on the left moves you, and the Grab and Use buttons on the right do the rest. The ⏸ button pauses and ⛶ goes full screen.
+
 ## Kitchens
 1. **Cozy Cottage**: learn the basics.
 2. **Lantern Boats**: two boats, bridges that swap every few seconds.

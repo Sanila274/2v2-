@@ -29,6 +29,7 @@ const I18N = {
     howText: 'Grab ingredients from crates, chop them on boards, cook in pots, pans and ovens, put everything on a clean plate and serve at the glowing window. Wash dirty plates at the sink. Burnt food catches fire: grab the red extinguisher and hold X!',
     copy: 'Copy', copied: 'Copied!', you: 'you', p: 'P', online: 'Online', offline: 'Same device',
     freeplay: 'All kitchens unlocked for versus.',
+    tUse: 'Use', tGrab: 'Grab', rotate: 'Turn your phone sideways to play',
     gift: 'Help the locals to earn {i} for the next kitchen. Open the secret gate for a prize!',
   },
   zh: {
@@ -59,6 +60,7 @@ const I18N = {
     howText: '从箱子里拿食材，在砧板上切好，用锅、平底锅和烤箱烹饪，把所有东西放到干净的盘子上，送到发光的出餐窗口。在水槽里洗脏盘子。食物烧焦会着火：拿起红色灭火器，按住 X！',
     copy: '复制', copied: '已复制！', you: '你', p: '玩家', online: '联机', offline: '同设备',
     freeplay: '对战模式中所有厨房都已解锁。',
+    tUse: '操作', tGrab: '拿/放', rotate: '请把手机横过来玩',
     gift: '帮助这里的居民，为下一间厨房赢得{i}。打开秘密之门还有奖励！',
   },
 };
