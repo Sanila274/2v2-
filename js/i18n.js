@@ -30,6 +30,10 @@ const I18N = {
     copy: 'Copy', copied: 'Copied!', you: 'you', p: 'P', online: 'Online', offline: 'Same device',
     freeplay: 'All kitchens unlocked for versus.',
     tUse: 'Use', tGrab: 'Grab', rotate: 'Turn your phone sideways to play',
+    pcMode: '🖥️ PC mode (keyboard)', mobileMode: '📱 Mobile mode (touch)',
+    aTake: 'Take {i}', aPlate: 'Take plate', aDirty: 'Take dirty plates', aPick: 'Pick up', aPut: 'Put down', aAdd: 'Add', aBin: 'Bin it',
+    aServe: 'Serve!', aSink: 'Into sink', aReturn: 'Put back', aChop: 'Chop', aWash: 'Wash', aSpray: 'Spray', aTalk: 'Talk', aOpen: 'Open',
+    aLeave: 'Leave', aNext: 'Next', aPickAns: 'Choose', aEnter: 'Enter', aGo: 'Go!', aCont: 'Continue',
     gift: 'Help the locals to earn {i} for the next kitchen. Open the secret gate for a prize!',
   },
   zh: {
@@ -61,6 +65,10 @@ const I18N = {
     copy: '复制', copied: '已复制！', you: '你', p: '玩家', online: '联机', offline: '同设备',
     freeplay: '对战模式中所有厨房都已解锁。',
     tUse: '操作', tGrab: '拿/放', rotate: '请把手机横过来玩',
+    pcMode: '🖥️ 电脑模式（键盘）', mobileMode: '📱 手机模式（触屏）',
+    aTake: '拿{i}', aPlate: '拿盘子', aDirty: '拿脏盘子', aPick: '拿起', aPut: '放下', aAdd: '加入', aBin: '扔掉',
+    aServe: '上菜！', aSink: '放进水槽', aReturn: '放回', aChop: '切', aWash: '洗', aSpray: '灭火', aTalk: '对话', aOpen: '打开',
+    aLeave: '离开', aNext: '继续', aPickAns: '选择', aEnter: '进入', aGo: '出发！', aCont: '继续',
     gift: '帮助这里的居民，为下一间厨房赢得{i}。打开秘密之门还有奖励！',
   },
 };

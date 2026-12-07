@@ -19,7 +19,7 @@ A cozy co-op cooking adventure for 1–4 players, in English and 中文.
 | Pause | Esc | Esc | Esc |
 
 ## Phones and tablets
-Turn the phone sideways. A joystick on the left moves you, and the Grab and Use buttons on the right do the rest. The ⏸ button pauses and ⛶ goes full screen.
+The title screen has a PC / Mobile switch (it picks one automatically). In Mobile mode, turn the phone sideways: the joystick on the left moves you, and action buttons pop up on the right only when you are next to something, labelled with what they do (Take Tomato, Chop, Serve, Talk…). Tap places on the world map to pick them, and tap again to go in. The ⏸ button pauses and ⛶ goes full screen.
 
 ## Kitchens
 1. **Cozy Cottage**: learn the basics.
