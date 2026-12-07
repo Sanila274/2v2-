@@ -384,7 +384,7 @@ const Render = (() => {
     });
     // players on selected node
     const [sx, sy] = MAP_POS[nodes[M.sel]];
-    players.forEach((p, i) => Art.drawChar(ctx, p.ch, sx - (players.length - 1) * 18 + i * 36, sy - 30 + Math.sin(t0 * 4) * 4 - 6, 40, { t: t0 + i, fy: 1 }));
+    players.forEach((p, i) => Art.drawChar(ctx, p.ch, sx - 56 - i * 30, sy + 30 + Math.sin(t0 * 4 + i) * 3, 40, { t: t0 + i, fy: 1, moving: true }));
     // info panel
     const id = nodes[M.sel], isK = id[0] === 'k', K = isK ? Kitchen.kdef(id) : Explore.adef(id), open = M.open.includes(id);
     panel(ctx, 40, VH - 150, VW - 80, 136);
@@ -392,7 +392,7 @@ const Render = (() => {
     txt(ctx, tr(K.d), 64, VH - 88, 17, '#6a5070', 'left', 500);
     if (!open) txt(ctx, M.why || t('lockedNode'), 64, VH - 56, 17, '#b0506a', 'left', 700);
     else if (isK) { txt(ctx, '💡 ' + tr(K.tip), 64, VH - 56, 16, '#6a5070', 'left', 600); K.recipes.forEach((r, i) => Art.drawPlate(ctx, RECIPES[r].c, VW - 340 + i * 72, VH - 92, 22, t0)); }
-    else { A_trials(ctx, K, prog, VW - 360, VH - 70, t0); }
+    else { txt(ctx, '✨ ' + t('gift', { i: tr(ING[K.gift].n) }), 64, VH - 56, 16, '#6a5070', 'left', 600); Art.drawIng(ctx, K.gift, false, 64 + ctx.measureText('✨ ' + t('gift', { i: tr(ING[K.gift].n) })).width + 22, VH - 56, 12, t0); A_trials(ctx, K, prog, VW - 360, VH - 70, t0); }
     txt(ctx, view.host ? t('mapHelp') : t('mapHelpClient'), VW - 64, VH - 30, 14, '#a890b0', 'right', 600);
   }
   function A_trials(ctx, A, prog, x, y, t0) { const P = (prog.areas && prog.areas[A.id]) || {}; A.npcs.forEach((n, i) => { const look = Object.assign({ apron: 'none', hat: 'none', face: 'none', back: 'none', eyes: 'dot' }, n.look); Art.drawChar(ctx, look, x + i * 70, y + 20, 44, { t: t0 + i, fy: 1 }); if (P[n.id]) txt(ctx, '✓', x + i * 70 + 20, y - 30, 20, '#3a8a3a', 'center', 700); }); }

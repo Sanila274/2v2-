@@ -73,3 +73,5 @@ input { font-family: var(--font); font-size: 22px; padding: 10px 14px; border: 3
   .card { padding: 18px 16px; }
   .codebox b { font-size: 32px; }
 }
+body.ingame #langBtn { display: none; }
+#pause #langBtn { display: block; }

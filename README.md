@@ -1,1 +1,40 @@
-# 2v2-
+# Moonpot Kitchens 🌙🍲
+
+A cozy co-op cooking adventure for 1–4 players, in English and 中文.
+
+**Play:** https://sanila274.github.io/2v2-/
+
+## Modes
+- **Co-op adventure**: cook together through 6 kitchens and explore 5 magical areas on the world map.
+- **Versus 2v2**: two teams of two cook in matching kitchens. Highest score wins.
+- **Solo** (arrow keys) and **two on one keyboard** (P1 WASD, P2 arrows) for quick play and testing.
+- **Online**: one person chooses *Host online game* and shares the 5-letter room code. Friends on other devices choose *Join with code*. Up to 4 players.
+
+## Controls
+| | Solo / online | P1 (shared keyboard) | P2 (shared keyboard) |
+|---|---|---|---|
+| Move | Arrow keys | WASD | Arrow keys |
+| Grab / drop / talk | Space | F | K or Enter |
+| Chop / wash / spray | X | G | L or Shift |
+| Pause | Esc | Esc | Esc |
+
+## Kitchens
+1. **Cozy Cottage**: learn the basics.
+2. **Lantern Boats**: two boats, bridges that swap every few seconds.
+3. **Frostglass Cave**: slippery ice floor.
+4. **Glowshroom Grove**: dark kitchen lit by lanterns, with teleport rings.
+5. **Cloud Castle**: wind gusts push everyone.
+6. **Dragon's Den**: lava vents bounce you around.
+
+Burnt food catches fire and spreads. Grab the red extinguisher and hold the use key.
+
+## Explore areas
+Whispering Meadow, Lantern Riverside, Crystal Caves, Glowshroom Woods and Cloud Peaks. Each has four characters with a trial: riddles, gathering races, lost-item hunts, memory dances and critter chases. Two pressure plates open a secret gate to a chest with a cosmetic prize (solo players get a few seconds to run between plates). Three stars in a kitchen also unlock a cosmetic.
+
+## Character creator
+22 species (cat, puppy, bunny, fox, panda, axolotl, dragon, ghost, slime and more), 28 colours for fur, accents and apron, plus hats, face items, wings, capes and eyes.
+
+## How online play works
+The game is a static site. Online play uses WebRTC through PeerJS (bundled in `js/vendor`) and the free public PeerJS server to swap room codes. The host's browser runs the game; guests send key presses and receive the world 20 times a second. Most home networks work. Some strict school, office or mobile networks block peer-to-peer connections; if joining fails, try another network or a phone hotspot.
+
+Progress (stars, finished areas, unlocked items) is saved in your browser. `?all` in the URL unlocks everything for testing.

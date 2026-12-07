@@ -20,7 +20,7 @@
     Object.assign({}, DEFAULT_CHAR, { species: 'bunny', body: '#f5f0ea', acc: '#f7b6c8', apron: '#5b8ee6', hat: 'bow', eyes: 'happy' }, store.get('moonpot-char2', {}))];
 
   /* ---------------- screens ---------------- */
-  function show(id) { $$('.screen').forEach(s => s.classList.toggle('show', s.id === id)); App.screen = id; }
+  function show(id) { $$('.screen').forEach(s => s.classList.toggle('show', s.id === id)); App.screen = id; document.body.classList.toggle('ingame', !id); }
   function applyLang() {
     $$('[data-t]').forEach(e => e.textContent = t(e.dataset.t));
     $$('[data-ph]').forEach(e => e.placeholder = t(e.dataset.ph));
@@ -248,7 +248,9 @@
     const nodes = App.game === 'versus' ? KITCHENS.map(k => k.id) : PATH;
     const open = openNodes();
     let sel = App.M ? App.M.sel : 0; if (sel >= nodes.length) sel = 0;
-    if (!App.M) { const lastOpen = nodes.map((n, i) => open.includes(n) ? i : -1).filter(i => i >= 0).pop(); sel = lastOpen || 0; }
+    if (!App.M) { // start on the first open place that isn't finished yet
+      const fresh = nodes.findIndex(n => open.includes(n) && (n[0] === 'k' ? !(prog.stars[n] >= 1) : !(prog.areas[n] && prog.areas[n].done)));
+      sel = fresh >= 0 ? fresh : Math.max(0, nodes.map((n, i) => open.includes(n) ? i : -1).filter(i => i >= 0).pop()); }
     App.M = { nodes, open, sel, why: whyLocked(nodes[sel]) };
     setScene('map');
   }
@@ -309,7 +311,8 @@
   const MAP_SINGLE = { u: ['ArrowUp', 'KeyW'], d: ['ArrowDown', 'KeyS'], l: ['ArrowLeft', 'KeyA'], r: ['ArrowRight', 'KeyD'], g: ['Space', 'KeyK', 'Enter', 'KeyF'], a: ['KeyX', 'KeyL', 'ShiftLeft', 'ShiftRight', 'KeyG', 'KeyJ'] };
   const MAP_P1 = { u: ['KeyW'], d: ['KeyS'], l: ['KeyA'], r: ['KeyD'], g: ['KeyF', 'Space'], a: ['KeyG', 'ShiftLeft'] };
   const MAP_P2 = { u: ['ArrowUp'], d: ['ArrowDown'], l: ['ArrowLeft'], r: ['ArrowRight'], g: ['KeyK', 'Enter', 'Period'], a: ['KeyL', 'ShiftRight', 'Slash'] };
-  const readMap = m => { const o = {}; for (const k in m) o[k] = m[k].some(c => keys.has(c)) ? 1 : 0; return o; };
+  const tapped = new Set(); // keys pressed since the last poll, so very quick taps still count
+  const readMap = m => { const o = {}; for (const k in m) o[k] = m[k].some(c => keys.has(c) || tapped.has(c)) ? 1 : 0; return o; };
   function applyInput(p, k) {
     if (!k) return; const o = p.inp;
     if (k.g && !o.g) p.eg = 1; if (k.a && !o.a) p.ea = 1; if (k.u && !o.u) p.eu = 1; if (k.d && !o.d) p.ed = 1; if (k.l && !o.l) p.el = 1; if (k.r && !o.r) p.er = 1;
@@ -320,12 +323,13 @@
     if (App.net === 'local') { const [p1, p2] = App.players; if (p1) applyInput(p1, readMap(MAP_P1)); if (p2) applyInput(p2, readMap(MAP_P2)); }
     else if (App.net === 'client') { const k = readMap(MAP_SINGLE); const s = JSON.stringify(k); if (s !== lastSent || performance.now() - C.lastIn > 500) { Net.send({ t: 'in', k }); lastSent = s; C.lastIn = performance.now(); } C.localKeys = k; }
     else { const p = App.players[0]; if (p) applyInput(p, readMap(MAP_SINGLE)); }
+    tapped.clear();
   }
   window.addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && App.scene) e.preventDefault();
     if (e.code === 'Escape' && App.scene) { togglePause(); return; }
-    keys.add(e.code);
+    keys.add(e.code); if (!e.repeat) tapped.add(e.code);
     if (App.screen === 'lobby' && App.game === 'versus' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) switchTeam();
   });
   window.addEventListener('keyup', e => keys.delete(e.code));

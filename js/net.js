@@ -6,6 +6,9 @@ const Net = (() => {
   const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   let peer = null, conns = [], hostConn = null, role = null, h = {};
   const cfg = { debug: 1, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } };
+  // ?peerhost=localhost&peerport=9000 lets you test against your own PeerJS server
+  const q = new URLSearchParams(location.search);
+  if (q.get('peerhost')) Object.assign(cfg, { host: q.get('peerhost'), port: +(q.get('peerport') || 9000), path: q.get('peerpath') || '/', secure: false, config: { iceServers: [] } });
   const mkCode = () => Array.from({ length: 5 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join('');
 
   function host(handlers, tries = 0) {
