@@ -1,0 +1,77 @@
+:root {
+  --ink: #3e2c48; --soft: #7a6488; --paper: #fffaf2; --line: #8a6a8f; --gold: #ffd27a; --gold2: #e0a030;
+  --rose: #ff8fb1; --mint: #a8e8c8; --sky: #bfe6ff; --night: #241b3a;
+  --font: "Fredoka", "ZCOOL KuaiLe", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #1a1428; color: var(--ink); font-family: var(--font); overflow: hidden; }
+#stage { position: fixed; inset: 0; display: grid; place-items: center; }
+#game { display: block; background: #241b3a; border-radius: 10px; box-shadow: 0 10px 50px rgba(0,0,0,.5); image-rendering: auto; }
+.screen { position: absolute; inset: 0; display: none; place-items: center; padding: 16px; overflow: auto;
+  background: radial-gradient(circle at 30% 20%, #ffe6f2 0, transparent 45%), radial-gradient(circle at 80% 70%, #d6ecff 0, transparent 50%), linear-gradient(160deg, #fbe9ff, #e6f6ec); }
+.screen.show { display: grid; }
+.screen.overlay { background: rgba(30,20,50,.55); backdrop-filter: blur(3px); }
+#title { background: #241b3a; padding: 0; }
+#titleArt { position: absolute; inset: 0; width: 100%; height: 100%; }
+.title-box { position: relative; text-align: center; padding: 28px 40px 32px; background: rgba(255,250,242,.9); border: 4px solid var(--line); border-radius: 28px; box-shadow: 0 12px 40px rgba(40,20,60,.35); max-width: 92vw; }
+h1 { font-size: clamp(36px, 6vw, 64px); margin: 0; color: #8a4a8f; letter-spacing: 1px; text-shadow: 3px 3px 0 #ffd6ec; }
+h2 { margin: 0 0 14px; color: #8a4a8f; font-size: 28px; }
+.tag { margin: 4px 0 20px; color: var(--soft); font-size: 20px; }
+.col { display: flex; flex-direction: column; gap: 12px; align-items: stretch; min-width: 260px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+.row.end { justify-content: flex-end; margin-top: 18px; }
+.row.center { justify-content: center; }
+.row.full { grid-column: 1 / -1; }
+button { font-family: var(--font); font-size: 18px; font-weight: 600; color: var(--ink); background: #fff; border: 3px solid var(--line); border-radius: 16px; padding: 10px 20px; cursor: pointer; transition: transform .08s, background .15s; }
+button:hover { transform: translateY(-2px); background: #fff4fb; }
+button:active { transform: translateY(1px); }
+button.big { background: var(--gold); border-color: var(--gold2); font-size: 21px; padding: 12px 28px; }
+button.big:hover { background: #ffe09a; }
+button.ghost { background: transparent; }
+button.small { font-size: 14px; padding: 4px 10px; border-radius: 10px; }
+.card { background: var(--paper); border: 4px solid var(--line); border-radius: 24px; padding: 24px 28px; box-shadow: 0 12px 40px rgba(40,20,60,.25); width: min(560px, 100%); }
+.card.wide { width: min(940px, 100%); }
+.modes { margin-bottom: 16px; }
+.mode { flex: 1 1 240px; text-align: left; display: flex; flex-direction: column; gap: 4px; }
+.mode.sel, .tab.sel, .opt.sel { background: #ffe9f4; border-color: #c0508a; box-shadow: inset 0 0 0 2px #ffb8d8; }
+.mode small, .opt small { font-weight: 500; color: var(--soft); font-size: 14px; }
+.grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.opt { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; text-align: center; }
+.opt span { font-size: 34px; }
+.opt[disabled] { opacity: .4; cursor: not-allowed; transform: none; }
+input { font-family: var(--font); font-size: 22px; padding: 10px 14px; border: 3px solid var(--line); border-radius: 14px; width: 100%; background: #fff; color: var(--ink); }
+#codeInput { text-transform: uppercase; letter-spacing: 10px; font-size: 40px; text-align: center; font-weight: 700; }
+.msg { min-height: 24px; color: #b0506a; font-weight: 600; }
+.hint { color: var(--soft); }
+.keys { background: #f4ecf8; border-radius: 12px; padding: 8px 12px; color: var(--soft); font-size: 15px; }
+.codebox { display: flex; align-items: center; gap: 14px; background: #fff4d6; border: 3px dashed var(--gold2); border-radius: 18px; padding: 10px 18px; width: fit-content; }
+.codebox b { font-size: 44px; letter-spacing: 8px; color: #8a4a2f; }
+.lobby-players { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 12px; }
+.lp { background: #fff; border: 3px solid var(--line); border-radius: 18px; padding: 10px; text-align: center; position: relative; }
+.lp canvas { width: 120px; height: 130px; }
+.lp b { display: block; }
+.lp .team { font-size: 14px; font-weight: 700; border-radius: 10px; padding: 2px 8px; color: #fff; display: inline-block; margin-top: 4px; }
+.lp.t0 { border-color: #e8843a; } .lp.t1 { border-color: #6a6ae6; }
+.lp .tbtn { position: absolute; top: 6px; font-size: 14px; padding: 2px 8px; }
+.creator { width: min(1100px, 100%); display: grid; grid-template-columns: 340px 1fr; gap: 20px; }
+.preview { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+#charCanvas { width: 100%; max-width: 340px; aspect-ratio: 360/420; height: auto; background: radial-gradient(circle at 50% 60%, #fff6fb, #f2e4f8); border-radius: 20px; border: 3px solid #e2cfe8; }
+.opts { max-height: min(72vh, 640px); overflow-y: auto; padding-right: 6px; }
+.opts h3 { margin: 12px 0 6px; font-size: 17px; color: #8a4a8f; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 14px; padding: 5px 10px; border-radius: 12px; border-width: 2px; }
+.chip.sel { background: #ffe9f4; border-color: #c0508a; }
+.chip.lock { opacity: .45; }
+.sw { width: 30px; height: 30px; border-radius: 50%; padding: 0; border: 3px solid #fff; box-shadow: 0 0 0 2px #cdbcd8; }
+.sw.sel { box-shadow: 0 0 0 3px #c0508a; transform: scale(1.12); }
+.tab { padding: 4px 18px; }
+#toast { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(40,25,55,.92); color: #fff; padding: 10px 18px; border-radius: 14px; font-weight: 600; opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 90vw; text-align: center; }
+#toast.show { opacity: 1; }
+#langBtn { position: absolute; top: 10px; right: 10px; z-index: 20; font-size: 15px; padding: 6px 12px; border-radius: 12px; background: rgba(255,250,242,.9); }
+@media (max-width: 760px) {
+  .creator { grid-template-columns: 1fr; }
+  .card { padding: 18px 16px; }
+  .codebox b { font-size: 32px; }
+}
+body.ingame #langBtn { display: none; }
+#pause #langBtn { display: block; }

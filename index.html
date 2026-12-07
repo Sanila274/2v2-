@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Moonpot Kitchens</title>
+<meta name="description" content="A cozy co-op cooking adventure for 1–4 players. Cook together, explore magical lands, solve riddles.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="720"></canvas>
+
+  <!-- Title -->
+  <section id="title" class="screen show">
+    <canvas id="titleArt" width="1280" height="720"></canvas>
+    <div class="title-box">
+      <h1 data-t="title">Moonpot Kitchens</h1>
+      <p class="tag" data-t="tagline">A cozy co-op cooking adventure</p>
+      <div class="col">
+        <button class="big" id="btnPlay" data-t="play">Play</button>
+        <button id="btnChar" data-t="character">My character</button>
+        <button id="btnHow" data-t="how">How to play</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Play setup -->
+  <section id="setup" class="screen">
+    <div class="card wide">
+      <h2 data-t="mode">Mode</h2>
+      <div class="row modes">
+        <button class="mode sel" data-mode="coop"><b data-t="coop">Co-op adventure</b><small data-t="coopD"></small></button>
+        <button class="mode" data-mode="versus"><b data-t="versus">Versus 2v2</b><small data-t="versusD"></small></button>
+      </div>
+      <div class="grid4">
+        <button class="opt" id="optSolo"><span>🧑‍🍳</span><b data-t="solo"></b><small data-t="soloD"></small></button>
+        <button class="opt" id="optLocal"><span>⌨️</span><b data-t="local"></b><small data-t="localD"></small></button>
+        <button class="opt" id="optHost"><span>🌙</span><b data-t="host"></b><small data-t="hostD"></small></button>
+        <button class="opt" id="optJoin"><span>🔑</span><b data-t="join"></b><small data-t="joinD"></small></button>
+      </div>
+      <div class="row end"><button class="ghost" data-back="title" data-t="back">Back</button></div>
+    </div>
+  </section>
+
+  <!-- Join -->
+  <section id="joinScreen" class="screen">
+    <div class="card">
+      <h2 data-t="join">Join with code</h2>
+      <input id="codeInput" maxlength="5" autocomplete="off" spellcheck="false" placeholder="ABCDE">
+      <p id="joinMsg" class="msg"></p>
+      <div class="row end"><button class="ghost" data-back="setup" data-t="back">Back</button><button class="big" id="btnJoin" data-t="joinBtn">Join</button></div>
+    </div>
+  </section>
+
+  <!-- Lobby -->
+  <section id="lobby" class="screen">
+    <div class="card wide">
+      <h2><span id="lobbyMode"></span></h2>
+      <div id="codeBox" class="codebox"><small data-t="roomCode">Room code</small><b id="roomCode">·····</b><button id="btnCopy" class="ghost small" data-t="copy">Copy</button></div>
+      <p class="msg" id="lobbyMsg"></p>
+      <div id="lobbyPlayers" class="lobby-players"></div>
+      <p class="hint" id="lobbyHint"></p>
+      <div class="row end"><button class="ghost" id="btnLeave" data-t="back">Back</button><button class="big" id="btnStart" data-t="start">Start</button></div>
+    </div>
+  </section>
+
+  <!-- Character creator -->
+  <section id="creator" class="screen">
+    <div class="card creator">
+      <div class="preview">
+        <canvas id="charCanvas" width="360" height="420"></canvas>
+        <div class="row center" id="whoRow"><button class="tab sel" data-who="0">P1</button><button class="tab" data-who="1">P2</button></div>
+        <input id="charName" maxlength="12" data-ph="name" placeholder="Name">
+        <button id="btnRandom" class="ghost" data-t="random">Surprise me!</button>
+      </div>
+      <div class="opts" id="charOpts"></div>
+      <div class="row end full"><button class="big" id="btnCharDone" data-t="save">Save</button></div>
+    </div>
+  </section>
+
+  <!-- How to play -->
+  <section id="howScreen" class="screen">
+    <div class="card">
+      <h2 data-t="how">How to play</h2>
+      <p data-t="howText"></p>
+      <p class="keys" data-t="controlsSolo"></p>
+      <p class="keys" data-t="controlsLocal"></p>
+      <div class="row end"><button class="big" data-back="title" data-t="back">Back</button></div>
+    </div>
+  </section>
+
+  <!-- Pause -->
+  <section id="pause" class="screen overlay">
+    <div class="card">
+      <h2 data-t="paused">Paused</h2>
+      <div class="col">
+        <button class="big" id="btnResume" data-t="resume">Resume</button>
+        <button id="btnToMap" data-t="toMap">Back to map</button>
+        <button class="ghost" id="btnQuit" data-t="quit">Quit to title</button>
+      </div>
+      <p class="keys" id="pauseKeys"></p>
+    </div>
+  </section>
+
+  <div id="toast"></div>
+  <button id="langBtn" title="Language">中文</button>
+</div>
+
+<script src="js/vendor/peerjs.min.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/data.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/art.js"></script>
+<script src="js/kitchen.js"></script>
+<script src="js/explore.js"></script>
+<script src="js/net.js"></script>
+<script src="js/render.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
