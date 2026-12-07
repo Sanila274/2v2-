@@ -26,6 +26,7 @@
     $$('[data-ph]').forEach(e => e.placeholder = t(e.dataset.ph));
     $('#langBtn').textContent = Lang.cur === 'en' ? '中文' : 'English';
     document.title = t('title');
+    if (App.applyDevice) App.applyDevice();
     if (App.screen === 'creator') buildCreator();
     if (App.screen === 'lobby') renderLobby();
   }
@@ -336,7 +337,11 @@
 
   /* ---------- touch controls (phones / tablets) ---------- */
   const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-  if (isTouch) document.body.classList.add('touch');
+  // PC mode = keyboard, Mobile mode = on-screen joystick + action buttons. Auto-detected, switchable on the title screen.
+  let device = store.get('moonpot-device', isTouch ? 'mobile' : 'pc');
+  function applyDevice() { document.body.classList.toggle('touch', device === 'mobile'); $('#btnDevice').textContent = device === 'mobile' ? t('mobileMode') : t('pcMode'); }
+  $('#btnDevice').onclick = () => { device = device === 'mobile' ? 'pc' : 'mobile'; store.set('moonpot-device', device); applyDevice(); Sfx.play('ui'); };
+  App.applyDevice = applyDevice; applyDevice();
   const tcodes = () => App.net === 'local' ? { u: 'KeyW', d: 'KeyS', l: 'KeyA', r: 'KeyD', g: 'KeyF', a: 'KeyG' } : { u: 'ArrowUp', d: 'ArrowDown', l: 'ArrowLeft', r: 'ArrowRight', g: 'Space', a: 'KeyX' };
   const press = c => { if (!keys.has(c)) tapped.add(c); keys.add(c); }, release = c => keys.delete(c);
   (() => {
@@ -364,6 +369,77 @@
     $('#tFull').addEventListener('click', () => { const d = document.documentElement; try { if (document.fullscreenElement) document.exitFullscreen(); else (d.requestFullscreen || d.webkitRequestFullscreen).call(d); screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} });
     document.addEventListener('contextmenu', e => { if (e.target.closest('#touch')) e.preventDefault(); });
   })();
+
+  /* ---------- context actions: buttons only appear when there is something to do ---------- */
+  const ingName = id => tr(ING[id].n);
+  function kitchenActions(W, p) {
+    const out = { g: null, a: null, gi: '✋', ai: '🔪' };
+    const isSt = (x, y) => { const c = Kitchen.ch(W, x, y); return c !== ' ' && c !== 'x' && !'.~=ivT1234'.includes(c); };
+    const h = p.held;
+    if (h && h.t === 'ext') { out.a = t('aSpray'); out.ai = '🧯'; }
+    const tg = Sim.target(p, isSt); if (!tg) { if (h) { /* nothing to put it on */ } return out; }
+    const [x, y] = tg, c = Kitchen.ch(W, x, y), s = W.st[y * 26 + x] || {}, K = Kitchen.kdef(W.kid), crate = K.crates[c];
+    if (s.fire > 0) return out;
+    if (!h) {
+      if (crate) { out.g = t('aTake', { i: ingName(crate) }); out.gi = '🧺'; }
+      else if (c === 'P' && s.n > 0) { out.g = t('aPlate'); out.gi = '🍽️'; }
+      else if (c === 'R' && s.n > 0) { out.g = t('aDirty'); out.gi = '🍽️'; }
+      else if (c !== 'W' && s.item) { out.g = t('aPick'); }
+      if (c === 'C' && s.item && s.item.t === 'ing' && ING[s.item.id].chop && s.item.ch < 1) { out.a = t('aChop'); out.ai = '🔪'; }
+      if (c === 'W' && s.n > 0) { out.a = t('aWash'); out.ai = '🫧'; }
+    } else {
+      if (c === 'B') { out.g = t('aBin'); out.gi = '🗑️'; }
+      else if (c === 'D') { if (h.t === 'plate' && h.c.length) { out.g = t('aServe'); out.gi = '⭐'; } }
+      else if (c === 'W') { if (h.t === 'dplates') { out.g = t('aSink'); out.gi = '🫧'; } }
+      else if (c === 'P') { if (h.t === 'plate' && !h.c.length) out.g = t('aReturn'); }
+      else if (crate) { if (h.t === 'plate') { out.g = t('aAdd'); } }
+      else if (c !== 'R') {
+        const cook = c === 'S' || c === 'F', oven = c === 'O';
+        if (!s.item) { if ((!cook || h.t === 'pot' || h.t === 'pan') && (!oven || h.t === 'tin')) out.g = t('aPut'); }
+        else out.g = t('aAdd');
+      }
+    }
+    return out;
+  }
+  function exploreActions(E, p) {
+    const out = { g: null, a: null, gi: '💬', ai: '' };
+    if (p.dlg) { const d = p.dlg; const ch = d.ph === 'q' || d.ph === 'ask' || d.k === 'exit'; out.g = ch ? t('aPickAns') : t('aNext'); out.gi = ch ? '✔️' : '▶'; return out; }
+    const A = Explore.adef(E.aid), ax = p.x + p.fx * 0.6, ay = p.y + p.fy * 0.6;
+    if (A.npcs.some(n => Math.hypot(ax - n.at[0] - 0.5, ay - n.at[1] - 0.5) < 1.6)) { out.g = t('aTalk'); return out; }
+    if (Math.hypot(p.x - A.chest[0] - 0.5, p.y - A.chest[1] - 0.5) < 1.6) { out.g = t('aOpen'); out.gi = '🎁'; return out; }
+    if (Math.hypot(p.x - A.exit[0] - 0.5, p.y - A.exit[1] - 0.5) < 1.6) { out.g = t('aLeave'); out.gi = '🗺️'; return out; }
+    return out;
+  }
+  let lastCtx = '';
+  function updateTouchButtons() {
+    if (device !== 'mobile' || !App.scene) return;
+    let o = { g: null, a: null, gi: '✋', ai: '🔪' };
+    const me = App.players.find(p => App.me.includes(p.slot));
+    const host = App.net !== 'client';
+    if (App.scene === 'map') { if (host && App.M) { const open = App.M.open.includes(App.M.nodes[App.M.sel]); o.g = open ? t('aEnter') : null; o.gi = '🚪'; } }
+    else if (App.scene === 'results') { if (host) { o.g = t('aCont'); o.gi = '▶'; } }
+    else if (App.scene === 'kitchen' && me && App.worlds.length && !(App.countdown > 0)) o = kitchenActions(App.worlds[me.world || 0], me);
+    else if (App.scene === 'explore' && me && App.E) o = exploreActions(App.E, me);
+    const key = JSON.stringify(o) + Lang.cur; if (key === lastCtx) return; lastCtx = key;
+    [['g', '.tb.grab'], ['a', '.tb.use']].forEach(([k, sel]) => {
+      const b = $(sel); const on = !!o[k];
+      if (on) { b.querySelector('span').textContent = o[k + 'i']; b.querySelector('small').textContent = o[k]; }
+      b.classList.toggle('hide', !on);
+      if (!on && b.classList.contains('on')) { release(tcodes()[k]); b.classList.remove('on'); }
+    });
+  }
+  App.updateTouchButtons = updateTouchButtons;
+
+  /* ---------- tap / click places on the world map, tap to continue on results ---------- */
+  canvas.addEventListener('pointerdown', e => {
+    if (!App.scene || App.net === 'client' || App.paused) return;
+    const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * VW, y = (e.clientY - r.top) / r.height * VH;
+    if (App.scene === 'map' && App.M) {
+      const i = App.M.nodes.findIndex(id => Math.hypot(MAP_POS[id][0] - x, MAP_POS[id][1] - y) < 48);
+      if (i < 0) return;
+      if (i === App.M.sel) enterNode(App.M.nodes[i]); else { App.M.sel = i; App.M.why = whyLocked(App.M.nodes[i]); Sfx.play('ui'); }
+    } else if (App.scene === 'results') gotoMap();
+  });
   window.addEventListener('blur', () => keys.clear());
   function togglePause() {
     const on = !$('#pause').classList.contains('show');
@@ -524,6 +600,7 @@
       if (App.net === 'client') clientSmooth(dt);
       Render.FX.update(dt);
       draw(dt);
+      updateTouchButtons();
     }
     requestAnimationFrame(frame);
   }
