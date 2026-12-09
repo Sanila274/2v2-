@@ -1,8 +1,20 @@
+# Mini Games 🎮
+
+Cozy little games to play with friends, in English and 中文. **Play:** https://sanila274.github.io/2v2-/
+
+| Game | Folder | Players |
+|---|---|---|
+| Moonpot Kitchens | `cooking/` | 1–4, co-op or 2v2, online |
+| Guess My Character | `guess/` | 1v1 online, or vs Computer |
+
+## Guess My Character
+Both players see the same board of 24 characters and each secretly gets one of them. On your turn ask one yes/no question: tap a quick question (answered automatically and truthfully) or type your own (your friend answers). Tap cards to flip down who it can't be, then end your turn. Make a guess whenever you're ready: right wins, wrong loses. One player hosts and shares a 5-letter room code, the other joins.
+
+---
+
 # Moonpot Kitchens 🌙🍲
 
-A cozy co-op cooking adventure for 1–4 players, in English and 中文.
-
-**Play:** https://sanila274.github.io/2v2-/
+A cozy co-op cooking adventure for 1–4 players. Play at https://sanila274.github.io/2v2-/cooking/
 
 ## Modes
 - **Co-op adventure**: cook together through 6 kitchens and explore 5 magical areas on the world map.
@@ -38,6 +50,6 @@ Whispering Meadow, Lantern Riverside, Crystal Caves, Glowshroom Woods and Cloud 
 22 species (cat, puppy, bunny, fox, panda, axolotl, dragon, ghost, slime and more), 28 colours for fur, accents and apron, plus hats, face items, wings, capes and eyes.
 
 ## How online play works
-The game is a static site. Online play uses WebRTC through PeerJS (bundled in `js/vendor`) and the free public PeerJS server to swap room codes. The host's browser runs the game; guests send key presses and receive the world 20 times a second. Most home networks work. Some strict school, office or mobile networks block peer-to-peer connections; if joining fails, try another network or a phone hotspot.
+The game is a static site. Online play uses WebRTC through PeerJS (bundled in `cooking/js/vendor`) and the free public PeerJS server to swap room codes. The host's browser runs the game; guests send key presses and receive the world 20 times a second. Most home networks work. Some strict school, office or mobile networks block peer-to-peer connections; if joining fails, try another network or a phone hotspot.
 
 Progress (stars, finished areas, unlocked items) is saved in your browser. `?all` in the URL unlocks everything for testing.
