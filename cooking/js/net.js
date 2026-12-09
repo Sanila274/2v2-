@@ -2,7 +2,7 @@
    guests send their key presses and receive the world ~20 times a second. */
 'use strict';
 const Net = (() => {
-  const PREFIX = 'moonpot-kitchens-v1-';
+  const PREFIX = window.NET_PREFIX || 'moonpot-kitchens-v1-';
   const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   let peer = null, conns = [], hostConn = null, role = null, h = {};
   const cfg = { debug: 1, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } };

@@ -3,133 +3,120 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Moonpot Kitchens</title>
-<meta name="description" content="A cozy co-op cooking adventure for 1–4 players. Cook together, explore magical lands, solve riddles.">
+<title>Mini Games</title>
+<meta name="description" content="Cozy little games to play with friends: Moonpot Kitchens and Guess My Character.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
+<style>
+  :root { --ink:#3e2c48; --soft:#7a6488; --line:#8a6a8f; --paper:#fffaf2; --font:"Fredoka","ZCOOL KuaiLe","PingFang SC","Microsoft YaHei",system-ui,sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; font-family: var(--font); color: var(--ink); }
+  body { background: linear-gradient(170deg, #2a1f5a 0%, #7a4a8f 55%, #ffb8c8 100%); min-height: 100vh; padding: 24px 16px 40px; }
+  #sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; }
+  header { text-align: center; color: #fff6d0; margin: 18px 0 26px; }
+  h1 { font-size: clamp(40px, 8vw, 72px); margin: 0; text-shadow: 3px 3px 0 #8a4a8f; letter-spacing: 1px; }
+  header p { margin: 6px 0 0; font-size: 20px; opacity: .9; }
+  .games { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 22px; max-width: 980px; margin: 0 auto; }
+  .game { display: flex; flex-direction: column; background: var(--paper); border: 4px solid var(--line); border-radius: 26px; overflow: hidden; text-decoration: none; color: var(--ink);
+    box-shadow: 0 12px 40px rgba(30,10,50,.35); transition: transform .12s; }
+  .game:hover { transform: translateY(-4px) rotate(-.4deg); }
+  .game canvas { width: 100%; aspect-ratio: 16 / 9; display: block; }
+  .game .txt { padding: 14px 20px 20px; }
+  .game h2 { margin: 0 0 6px; color: #8a4a8f; font-size: 26px; }
+  .game p { margin: 0 0 12px; color: var(--soft); font-size: 16px; line-height: 1.4; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tags span { background: #f4ecf8; border-radius: 10px; padding: 3px 10px; font-size: 13px; font-weight: 600; color: #8a6a8f; }
+  .play { display: inline-block; margin-top: 14px; background: #ffd27a; border: 3px solid #e0a030; border-radius: 14px; padding: 8px 22px; font-weight: 700; font-size: 18px; }
+  #langBtn { position: fixed; top: 10px; right: 10px; font-family: var(--font); font-size: 15px; font-weight: 600; padding: 6px 12px; border-radius: 12px;
+    border: 3px solid var(--line); background: rgba(255,250,242,.92); color: var(--ink); cursor: pointer; }
+</style>
 </head>
 <body>
-<div id="stage">
-  <canvas id="game" width="1280" height="720"></canvas>
-
-  <!-- Title -->
-  <section id="title" class="screen show">
-    <canvas id="titleArt" width="1280" height="720"></canvas>
-    <div class="title-box">
-      <h1 data-t="title">Moonpot Kitchens</h1>
-      <p class="tag" data-t="tagline">A cozy co-op cooking adventure</p>
-      <div class="col">
-        <button class="big" id="btnPlay" data-t="play">Play</button>
-        <button id="btnChar" data-t="character">My character</button>
-        <button id="btnHow" data-t="how">How to play</button>
-        <button id="btnDevice" class="ghost"></button>
-      </div>
+<canvas id="sky"></canvas>
+<button id="langBtn">中文</button>
+<header>
+  <h1 data-h="title">Mini Games</h1>
+  <p data-h="sub">Cozy little games to play with friends</p>
+</header>
+<main class="games">
+  <a class="game" href="cooking/">
+    <canvas id="c1" width="640" height="360"></canvas>
+    <div class="txt">
+      <h2 data-h="g1">Moonpot Kitchens</h2>
+      <p data-h="g1d">Cook recipes together, explore magical lands and solve riddles. Co-op or 2v2.</p>
+      <div class="tags"><span data-h="p14">1–4 players</span><span data-h="online">Online</span><span data-h="mobile">PC + phone</span></div>
+      <span class="play" data-h="play">Play</span>
     </div>
-  </section>
-
-  <!-- Play setup -->
-  <section id="setup" class="screen">
-    <div class="card wide">
-      <h2 data-t="mode">Mode</h2>
-      <div class="row modes">
-        <button class="mode sel" data-mode="coop"><b data-t="coop">Co-op adventure</b><small data-t="coopD"></small></button>
-        <button class="mode" data-mode="versus"><b data-t="versus">Versus 2v2</b><small data-t="versusD"></small></button>
-      </div>
-      <div class="grid4">
-        <button class="opt" id="optSolo"><span>🧑‍🍳</span><b data-t="solo"></b><small data-t="soloD"></small></button>
-        <button class="opt" id="optLocal"><span>⌨️</span><b data-t="local"></b><small data-t="localD"></small></button>
-        <button class="opt" id="optHost"><span>🌙</span><b data-t="host"></b><small data-t="hostD"></small></button>
-        <button class="opt" id="optJoin"><span>🔑</span><b data-t="join"></b><small data-t="joinD"></small></button>
-      </div>
-      <div class="row end"><button class="ghost" data-back="title" data-t="back">Back</button></div>
+  </a>
+  <a class="game" href="guess/">
+    <canvas id="c2" width="640" height="360"></canvas>
+    <div class="txt">
+      <h2 data-h="g2">Guess My Character</h2>
+      <p data-h="g2d">You each get a secret character. Ask yes/no questions, flip down the rest, and guess who your friend has first!</p>
+      <div class="tags"><span data-h="p2">1v1</span><span data-h="online">Online</span><span data-h="cpu">vs Computer</span><span data-h="mobile">PC + phone</span></div>
+      <span class="play" data-h="play">Play</span>
     </div>
-  </section>
+  </a>
+</main>
+<script src="cooking/js/data.js"></script>
+<script src="cooking/js/art.js"></script>
+<script>
+  const H = {
+    en: { title: 'Mini Games', sub: 'Cozy little games to play with friends', g1: 'Moonpot Kitchens', g1d: 'Cook recipes together, explore magical lands and solve riddles. Co-op or 2v2.',
+      g2: 'Guess My Character', g2d: 'You each get a secret character. Ask yes/no questions, flip down the rest, and guess who your friend has first!',
+      p14: '1–4 players', p2: '1v1', online: 'Online', cpu: 'vs Computer', mobile: 'PC + phone', play: 'Play' },
+    zh: { title: '迷你游戏', sub: '和朋友一起玩的温馨小游戏', g1: '月锅厨房', g1d: '一起做菜、探索魔法世界、解开谜语。合作或 2v2 对战。',
+      g2: '猜猜我是谁', g2d: '你们各自抽到一个秘密角色。轮流问“是/不是”的问题，翻掉不可能的角色，先猜中对方角色的人获胜！',
+      p14: '1–4 名玩家', p2: '1 对 1', online: '联机', cpu: '对战电脑', mobile: '电脑 + 手机', play: '开始' },
+  };
+  let lang = (() => { try { return localStorage.getItem('moonpot-lang') || 'en'; } catch (e) { return 'en'; } })();
+  function apply() {
+    document.querySelectorAll('[data-h]').forEach(e => e.textContent = H[lang][e.dataset.h]);
+    document.getElementById('langBtn').textContent = lang === 'en' ? '中文' : 'English';
+    document.title = H[lang].title; document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  }
+  document.getElementById('langBtn').onclick = () => { lang = lang === 'en' ? 'zh' : 'en'; try { localStorage.setItem('moonpot-lang', lang); } catch (e) {} apply(); };
+  apply();
 
-  <!-- Join -->
-  <section id="joinScreen" class="screen">
-    <div class="card">
-      <h2 data-t="join">Join with code</h2>
-      <input id="codeInput" maxlength="5" autocomplete="off" spellcheck="false" placeholder="ABCDE">
-      <p id="joinMsg" class="msg"></p>
-      <div class="row end"><button class="ghost" data-back="setup" data-t="back">Back</button><button class="big" id="btnJoin" data-t="joinBtn">Join</button></div>
-    </div>
-  </section>
-
-  <!-- Lobby -->
-  <section id="lobby" class="screen">
-    <div class="card wide">
-      <h2><span id="lobbyMode"></span></h2>
-      <div id="codeBox" class="codebox"><small data-t="roomCode">Room code</small><b id="roomCode">·····</b><button id="btnCopy" class="ghost small" data-t="copy">Copy</button></div>
-      <p class="msg" id="lobbyMsg"></p>
-      <div id="lobbyPlayers" class="lobby-players"></div>
-      <p class="hint" id="lobbyHint"></p>
-      <div class="row end"><button class="ghost" id="btnLeave" data-t="back">Back</button><button class="big" id="btnStart" data-t="start">Start</button></div>
-    </div>
-  </section>
-
-  <!-- Character creator -->
-  <section id="creator" class="screen">
-    <div class="card creator">
-      <div class="preview">
-        <canvas id="charCanvas" width="360" height="420"></canvas>
-        <div class="row center" id="whoRow"><button class="tab sel" data-who="0">P1</button><button class="tab" data-who="1">P2</button></div>
-        <input id="charName" maxlength="12" data-ph="name" placeholder="Name">
-        <button id="btnRandom" class="ghost" data-t="random">Surprise me!</button>
-      </div>
-      <div class="opts" id="charOpts"></div>
-      <div class="row end full"><button class="big" id="btnCharDone" data-t="save">Save</button></div>
-    </div>
-  </section>
-
-  <!-- How to play -->
-  <section id="howScreen" class="screen">
-    <div class="card">
-      <h2 data-t="how">How to play</h2>
-      <p data-t="howText"></p>
-      <p class="keys" data-t="controlsSolo"></p>
-      <p class="keys" data-t="controlsLocal"></p>
-      <div class="row end"><button class="big" data-back="title" data-t="back">Back</button></div>
-    </div>
-  </section>
-
-  <!-- Pause -->
-  <section id="pause" class="screen overlay">
-    <div class="card">
-      <h2 data-t="paused">Paused</h2>
-      <div class="col">
-        <button class="big" id="btnResume" data-t="resume">Resume</button>
-        <button id="btnToMap" data-t="toMap">Back to map</button>
-        <button class="ghost" id="btnQuit" data-t="quit">Quit to title</button>
-      </div>
-      <p class="keys" id="pauseKeys"></p>
-    </div>
-  </section>
-
-  <div id="touch" aria-hidden="true">
-    <div id="stick"><div id="knob"></div></div>
-    <div id="tbtns">
-      <button class="tb use" data-act="a"><span>🔪</span><small>Use</small></button>
-      <button class="tb grab" data-act="g"><span>✋</span><small>Grab</small></button>
-    </div>
-    <button id="tPause" class="tb small">⏸</button>
-    <button id="tFull" class="tb small">⛶</button>
-  </div>
-  <div id="rotate"><div>📱↻</div><p data-t="rotate">Turn your phone sideways to play</p></div>
-  <div id="toast"></div>
-  <button id="langBtn" title="Language">中文</button>
-</div>
-
-<script src="js/vendor/peerjs.min.js"></script>
-<script src="js/i18n.js"></script>
-<script src="js/data.js"></script>
-<script src="js/sim.js"></script>
-<script src="js/art.js"></script>
-<script src="js/kitchen.js"></script>
-<script src="js/explore.js"></script>
-<script src="js/net.js"></script>
-<script src="js/render.js"></script>
-<script src="js/main.js"></script>
+  const sky = document.getElementById('sky'), sc = sky.getContext('2d');
+  const c1 = document.getElementById('c1').getContext('2d'), c2 = document.getElementById('c2').getContext('2d');
+  const chefs = [
+    { species: 'cat', body: '#f2a65a', acc: '#fff3e0', apron: '#e8584f', hat: 'chef', face: 'blush', back: 'none', eyes: 'dot' },
+    { species: 'bunny', body: '#f5f0ea', acc: '#f7b6c8', apron: '#5b8ee6', hat: 'bow', face: 'none', back: 'none', eyes: 'happy' },
+  ];
+  const cards = [
+    { species: 'fox', body: '#e8743b', acc: '#fff6ec', apron: 'none', hat: 'witch', face: 'none', back: 'scarf', eyes: 'sparkle' },
+    { species: 'frog', body: '#7cc46a', acc: '#e9f5c8', apron: 'none', hat: 'strawhat', face: 'glasses', back: 'none', eyes: 'dot' },
+    { species: 'ghost', body: '#f4f1ff', acc: '#c9b8ff', apron: 'none', hat: 'party', face: 'none', back: 'none', eyes: 'happy' },
+    { species: 'axolotl', body: '#f7b6d2', acc: '#e0507a', apron: 'none', hat: 'none', face: 'stars', back: 'bfwings', eyes: 'dot' },
+    { species: 'bear', body: '#9b6a46', acc: '#e8c9a5', apron: 'none', hat: 'beanie', face: 'none', back: 'backpack', eyes: 'sleepy' },
+  ];
+  function frame(ms) {
+    const t = ms / 1000;
+    sky.width = innerWidth; sky.height = innerHeight;
+    for (let i = 0; i < 60; i++) Art.star(sc, (i * 173) % sky.width, (i * 97) % (sky.height * .7), 1.5 + i % 3, `rgba(255,255,230,${.3 + .5 * Math.abs(Math.sin(t * .8 + i))})`);
+    // cooking card
+    let g = c1.createLinearGradient(0, 0, 0, 360); g.addColorStop(0, '#fde9c8'); g.addColorStop(1, '#f3d2a8'); c1.fillStyle = g; c1.fillRect(0, 0, 640, 360);
+    for (let x = 0; x < 640; x += 40) for (let y = 230; y < 360; y += 40) { c1.fillStyle = (x / 40 + y / 40) % 2 ? '#f3e3c8' : '#ead6b4'; c1.fillRect(x, y, 40, 40); }
+    Art.rr(c1, 0, 170, 640, 64, 0, '#d49a62'); c1.fillStyle = '#a2704a'; c1.fillRect(0, 224, 640, 12);
+    Art.drawItem(c1, { t: 'pot', c: ['tomato', 'tomato', 'carrot'], st: 'cooking', p: .5, b: 0 }, 420, 196, 26, t);
+    Art.drawItem(c1, { t: 'pan', c: ['fish'], st: 'cooking', p: .5, b: 0 }, 520, 196, 26, t);
+    Art.drawIng(c1, 'lettuce', false, 120, 196, 20, t); Art.drawIng(c1, 'moonberry', false, 200, 196, 20, t);
+    Art.drawChar(c1, chefs[0], 230, 340 + Math.sin(t * 4) * 3, 120, { t, moving: true, fy: 1, held: { t: 'plate', c: ['lettuce~c', 'tomato~c'] } });
+    Art.drawChar(c1, chefs[1], 400, 340 + Math.sin(t * 4 + 1) * 3, 120, { t: t + 1, fy: 1, held: { t: 'ing', id: 'carrot', ch: 1 } });
+    // guess card
+    g = c2.createLinearGradient(0, 0, 0, 360); g.addColorStop(0, '#d6ecff'); g.addColorStop(1, '#f3e4ff'); c2.fillStyle = g; c2.fillRect(0, 0, 640, 360);
+    cards.forEach((ch, i) => {
+      const x = 22 + i * 122, y = 70, down = i === 1 || i === 4;
+      Art.rr(c2, x, y, 100, 140, 14, down ? '#9a86c4' : '#fff', '#8a6a8f', 3);
+      if (down) { c2.font = '700 40px Fredoka, sans-serif'; c2.textAlign = 'center'; c2.fillStyle = 'rgba(255,255,255,.6)'; c2.fillText('?', x + 50, y + 84); }
+      else { Art.rr(c2, x + 8, y + 8, 84, 100, 10, '#f2e8fb'); Art.drawChar(c2, ch, x + 50, y + 102, 72, { t: t + i, fy: 1 }); }
+    });
+    c2.font = '700 64px Fredoka, sans-serif'; c2.textAlign = 'center'; c2.fillStyle = '#8a4a8f'; c2.fillText('?', 320 + Math.sin(t * 2) * 6, 290);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
 </body>
 </html>

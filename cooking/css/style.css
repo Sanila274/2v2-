@@ -108,3 +108,4 @@ body.touch #optLocal { display: none; }
 #tbtns .tb small { font-size: 12px; max-width: 92%; text-align: center; line-height: 1.1; }
 .tb.grab:not(.hide) { animation: pop .25s ease-out; }
 @keyframes pop { from { transform: scale(.6); } to { transform: scale(1); } }
+.homelink { color: var(--soft); font-weight: 600; text-decoration: none; margin-top: 4px; } .homelink:hover { color: #8a4a8f; }

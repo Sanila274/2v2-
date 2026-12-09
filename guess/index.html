@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Guess My Character</title>
+<meta name="description" content="A 1v1 guessing game: ask yes/no questions and find your friend's secret character.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="guess.css">
+</head>
+<body>
+<header class="bar">
+  <a href="../" class="home" data-t="home">← Mini Games</a>
+  <b class="logo" data-t="title">Guess My Character</b>
+  <button id="langBtn" class="small">中文</button>
+</header>
+
+<!-- Menu -->
+<section id="menu" class="screen show">
+  <div class="card">
+    <h1 data-t="title">Guess My Character</h1>
+    <p class="soft" data-t="intro"></p>
+    <div class="col">
+      <button class="big" id="btnCpu" data-t="vsCpu">Play vs Computer</button>
+      <button id="btnHost" data-t="host">Host online game</button>
+      <button id="btnJoin" data-t="join">Join with code</button>
+    </div>
+    <details><summary data-t="how">How to play</summary><p data-t="howText"></p></details>
+  </div>
+</section>
+
+<!-- Join -->
+<section id="joinScreen" class="screen">
+  <div class="card">
+    <h2 data-t="join">Join with code</h2>
+    <input id="codeInput" maxlength="5" autocomplete="off" spellcheck="false" placeholder="ABCDE">
+    <p class="msg" id="joinMsg"></p>
+    <div class="row end"><button class="ghost" data-go="menu" data-t="back">Back</button><button class="big" id="btnJoinGo" data-t="joinBtn">Join</button></div>
+  </div>
+</section>
+
+<!-- Lobby -->
+<section id="lobby" class="screen">
+  <div class="card">
+    <h2 data-t="host">Host online game</h2>
+    <div class="codebox"><small data-t="roomCode">Room code</small><b id="roomCode">·····</b><button id="btnCopy" class="ghost small" data-t="copy">Copy</button></div>
+    <p class="msg" id="lobbyMsg"></p>
+    <div class="row end"><button class="ghost" id="btnLobbyBack" data-t="back">Back</button></div>
+  </div>
+</section>
+
+<!-- Game -->
+<section id="game" class="screen">
+  <div class="layout">
+    <div class="boardwrap">
+      <div class="status" id="status"></div>
+      <div id="board"></div>
+    </div>
+    <aside class="side">
+      <div class="secretbox">
+        <div class="mini-label" data-t="yourSecret">Your secret character</div>
+        <div id="mySecret" class="bigcard"></div>
+        <div class="opp" id="oppLeft"></div>
+      </div>
+      <div class="askbox" id="askBox">
+        <div class="mini-label" data-t="askTitle">Ask a question</div>
+        <div class="chips" id="chips"></div>
+        <div class="row"><select id="spSel"></select><button class="small" id="spAsk" data-t="ask">Ask</button></div>
+        <div class="row" id="textRow"><input id="qText" maxlength="80" data-ph="typeQ"><button class="small" id="textAsk" data-t="ask">Ask</button></div>
+      </div>
+      <div class="row actions">
+        <button id="btnEnd" data-t="endTurn">End turn</button>
+        <button id="btnGuess" class="big" data-t="guessBtn">Make a guess</button>
+      </div>
+      <div class="log" id="log"></div>
+    </aside>
+  </div>
+</section>
+
+<!-- Answer a typed question -->
+<div id="answer" class="overlay">
+  <div class="card">
+    <div class="mini-label" data-t="theyAsk">Your friend asks:</div>
+    <p class="q" id="ansQ"></p>
+    <div class="row center"><div id="ansSecret" class="bigcard small"></div></div>
+    <div class="row center"><button class="big" data-a="yes" data-t="yes">Yes</button><button class="big" data-a="no" data-t="no">No</button><button data-a="unsure" data-t="unsure">Not sure</button></div>
+  </div>
+</div>
+
+<!-- Confirm guess -->
+<div id="confirm" class="overlay">
+  <div class="card">
+    <p class="q" id="confirmQ"></p>
+    <div class="row center"><div id="confirmCard" class="bigcard small"></div></div>
+    <p class="soft" data-t="guessWarn">If you are wrong, you lose!</p>
+    <div class="row center"><button class="ghost" id="confirmNo" data-t="cancel">Cancel</button><button class="big" id="confirmYes" data-t="guessIt">Guess!</button></div>
+  </div>
+</div>
+
+<!-- Game over -->
+<div id="over" class="overlay">
+  <div class="card">
+    <h2 id="overTitle"></h2>
+    <p class="soft" id="overText"></p>
+    <div class="row center reveal">
+      <div><div class="mini-label" data-t="yours">Yours</div><div id="overMine" class="bigcard small"></div></div>
+      <div><div class="mini-label" data-t="theirs">Theirs</div><div id="overTheirs" class="bigcard small"></div></div>
+    </div>
+    <div class="row center"><button class="ghost" id="btnMenu" data-t="menu">Menu</button><button class="big" id="btnAgain" data-t="again">Play again</button></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script>window.NET_PREFIX = 'moonpot-guess-v1-';</script>
+<script src="../cooking/js/vendor/peerjs.min.js"></script>
+<script src="../cooking/js/data.js"></script>
+<script src="../cooking/js/art.js"></script>
+<script src="../cooking/js/net.js"></script>
+<script src="guess.js"></script>
+</body>
+</html>
