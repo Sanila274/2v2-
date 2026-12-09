@@ -6,7 +6,7 @@
   /* ---------------- language ---------------- */
   const S = {
     en: {
-      home: '← Mini Games', title: 'Guess My Character', vsCpu: 'Play vs Computer', host: 'Host online game', join: 'Join with code', joinBtn: 'Join', back: 'Back',
+      home: '← Mini gameS', title: 'Guess My Character', vsCpu: 'Play vs Computer', host: 'Host online game', join: 'Join with code', joinBtn: 'Join', back: 'Back',
       intro: 'You and your friend each get a secret character from the same board of 24. Take turns asking yes/no questions, flip down everyone it can’t be, and guess first!',
       how: 'How to play',
       howText: 'On your turn, ask ONE question: tap a quick question (it’s answered automatically and truthfully) or type your own (your friend answers Yes or No). Then tap cards to flip down the characters that don’t match, and press End turn. When you think you know, press Make a guess and tap a card. Right = you win. Wrong = you lose!',
@@ -22,7 +22,7 @@
       flipHint: 'Tip: tap cards to flip them down.', species: 'Is it a {s}?',
     },
     zh: {
-      home: '← 迷你游戏', title: '猜猜我是谁', vsCpu: '对战电脑', host: '创建联机房间', join: '输入房间码加入', joinBtn: '加入', back: '返回',
+      home: '← Mini gameS', title: '猜猜我是谁', vsCpu: '对战电脑', host: '创建联机房间', join: '输入房间码加入', joinBtn: '加入', back: '返回',
       intro: '你和朋友各自从同一组24个角色里抽到一个秘密角色。轮流问“是/不是”的问题，把不可能的角色翻下去，先猜中的人赢！',
       how: '玩法',
       howText: '轮到你时，只能问一个问题：点快捷问题（自动如实回答），或者自己输入问题（由朋友回答“是”或“不是”）。然后点卡片把不符合的角色翻下去，再按“结束回合”。觉得知道答案时，按“我要猜”，再点一张卡片。猜对就赢，猜错就输！',
