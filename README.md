@@ -1,6 +1,6 @@
-# Mini Games 🎮
+# Mini gameS 🎮
 
-Cozy little games to play with friends, in English and 中文. **Play:** https://sanila274.github.io/2v2-/
+Cozy little games to play with friends, in English and 中文. **Play:** https://sanila274.github.io/Mini-gameS/
 
 | Game | Folder | Players |
 |---|---|---|
@@ -14,7 +14,7 @@ Both players see the same board of 24 characters and each secretly gets one of t
 
 # Moonpot Kitchens 🌙🍲
 
-A cozy co-op cooking adventure for 1–4 players. Play at https://sanila274.github.io/2v2-/cooking/
+A cozy co-op cooking adventure for 1–4 players. Play at https://sanila274.github.io/Mini-gameS/cooking/
 
 ## Modes
 - **Co-op adventure**: cook together through 6 kitchens and explore 5 magical areas on the world map.
