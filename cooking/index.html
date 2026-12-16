@@ -12,6 +12,7 @@
 </head>
 <body>
 <div id="stage">
+  <canvas id="game3d"></canvas>
   <canvas id="game" width="1280" height="720"></canvas>
 
   <!-- Title -->
@@ -37,7 +38,9 @@
       <div class="row modes">
         <button class="mode sel" data-mode="coop"><b data-t="coop">Co-op adventure</b><small data-t="coopD"></small></button>
         <button class="mode" data-mode="versus"><b data-t="versus">Versus 2v2</b><small data-t="versusD"></small></button>
+        <button class="mode" data-mode="spoiler"><b data-t="spoiler">Secret Spoiler</b><small data-t="spoilerD"></small></button>
       </div>
+      <p class="hint" id="spHint" data-t="spoilerHint" style="display:none"></p>
       <div class="grid4">
         <button class="opt" id="optSolo"><span>🧑‍🍳</span><b data-t="solo"></b><small data-t="soloD"></small></button>
         <button class="opt" id="optLocal"><span>⌨️</span><b data-t="local"></b><small data-t="localD"></small></button>
@@ -117,12 +120,17 @@
     </div>
   </section>
 
+  <!-- Secret Spoiler: role card and the vote / reveal screen -->
+  <div id="spIntro"></div>
+  <section id="spVote" class="deck"><div class="card wide sp"></div></section>
+
   <!-- Guided step while playing -->
   <div id="coach"><div id="coachText"></div><button id="coachSkip" class="ghost small" data-t="tutSkip">Skip</button></div>
 
   <div id="touch" aria-hidden="true">
     <div id="stick"><div id="knob"></div></div>
     <div id="tbtns">
+      <button class="tb sab hide" data-act="s"><span>😈</span><small>Trick</small></button>
       <button class="tb use" data-act="a"><span>🔪</span><small>Use</small></button>
       <button class="tb grab" data-act="g"><span>✋</span><small>Grab</small></button>
     </div>
@@ -135,15 +143,13 @@
 </div>
 
 <script src="js/vendor/peerjs.min.js"></script>
-<script src="js/i18n.js"></script>
-<script src="js/data.js"></script>
-<script src="js/sim.js"></script>
-<script src="js/art.js"></script>
-<script src="js/kitchen.js"></script>
-<script src="js/explore.js"></script>
-<script src="js/net.js"></script>
-<script src="js/render.js"></script>
-<script src="js/tutorial.js"></script>
-<script src="js/main.js"></script>
+<script type="module">
+  // three.js is an ES module; load it first, then the game scripts in order
+  let three = null;
+  try { three = await import('./js/vendor/three.module.min.js'); } catch (e) { console.warn('3D unavailable', e); }
+  window.THREE = three;
+  const files = ['i18n', 'data', 'sim', 'art', 'kitchen', 'explore', 'net', 'render', '3d/core', '3d/models', '3d/scenes', 'tutorial', 'spoiler', 'main'];
+  for (const f of files) await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'js/' + f + '.js'; s.onload = ok; s.onerror = bad; document.body.appendChild(s); });
+</script>
 </body>
 </html>

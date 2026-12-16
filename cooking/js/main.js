@@ -40,6 +40,8 @@
     worlds: [], E: null, M: null, R: null, banner: null, evq: [], paused: false, mySlot: 0,
   };
   window.App = App;
+  // 3D drawing (falls back to the old 2D drawing when WebGL is missing, or with ?flat)
+  G3.init(); document.body.classList.toggle('g3', G3.ok);
 
   /* ---------------- sound ---------------- */
   const Sfx = (() => {
@@ -119,6 +121,7 @@
   const cc = $('#charCanvas').getContext('2d');
   function drawCreator(time) {
     cc.clearRect(0, 0, 360, 420);
+    if (G3.ok) { Art.el(cc, 180, 396, 110, 22, 'rgba(160,120,180,.18)'); Models.portrait(cc, chars[who], 180, 410, 370, { t: time, yaw: Math.sin(time * 0.5) * 1.1, act: Math.sin(time * 0.7) > 0.85 ? 'wave' : null }); return; }
     Art.el(cc, 180, 370, 110, 26, 'rgba(160,120,180,.18)');
     const ang = time * 0.6, fx = Math.round(Math.sin(ang) * 1.2) / 1.2, fy = Math.cos(ang) > -0.3 ? 1 : -1;
     Art.drawChar(cc, chars[who], 180, 370, 260, { t: time, fx: Math.abs(Math.sin(ang)) > 0.7 ? Math.sign(Math.sin(ang)) : 0, fy: Math.abs(Math.sin(ang)) > 0.7 ? 0 : fy, held: null });
@@ -132,9 +135,11 @@
   $$('[data-back]').forEach(b => b.onclick = () => show(b.dataset.back));
   $('#langBtn').onclick = () => { Lang.set(Lang.cur === 'en' ? 'zh' : 'en'); applyLang(); };
   $$('.mode').forEach(b => b.onclick = () => { App.game = b.dataset.mode; $$('.mode').forEach(x => x.classList.toggle('sel', x === b)); updateSetup(); });
-  function updateSetup() { $('#optSolo').disabled = App.game === 'versus'; }
+  function updateSetup() { $('#optSolo').disabled = App.game !== 'coop'; $('#optLocal').disabled = App.game === 'spoiler'; $('#spHint').style.display = App.game === 'spoiler' ? '' : 'none'; }
   $('#optSolo').onclick = () => { App.net = 'solo'; startLocal([chars[0]]); };
-  $('#optLocal').onclick = () => { App.net = 'local'; startLocal([chars[0], chars[1]]); };
+  const EXTRA_CHARS = [{ species: 'frog', body: '#7cc46a', acc: '#e9f5c8', apron: '#ffd27a', hat: 'beanie', face: 'none', back: 'none', eyes: 'happy', name: 'P3' },
+    { species: 'penguin', body: '#33405a', acc: '#f7f7f2', apron: '#8ed1fc', hat: 'cap', face: 'none', back: 'scarf', eyes: 'dot', name: 'P4' }];
+  $('#optLocal').onclick = () => { App.net = 'local'; const n = Math.min(4, 2 + pads().length); startLocal([chars[0], chars[1], ...EXTRA_CHARS].slice(0, n).map(c => Object.assign({}, DEFAULT_CHAR, c))); };
   $('#optHost').onclick = () => hostOnline();
   $('#optJoin').onclick = () => { show('joinScreen'); $('#joinMsg').textContent = ''; setTimeout(() => $('#codeInput').focus(), 50); };
   $('#btnJoin').onclick = () => joinOnline($('#codeInput').value);
@@ -174,17 +179,18 @@
     }
     const p = App.players.find(p => p.conn === c); if (!p) return;
     if (m.t === 'in') applyInput(p, m.k);
+    if (m.t === 'vote') Spoiler.onVote(p.slot, m.s);
     if (m.t === 'team' && !App.scene && App.game === 'versus') { p.team = m.team ? 1 : 0; App.roster = App.players.map(p => ({ slot: p.slot, ch: p.ch, team: p.team })); sendLobby(); renderLobby(); }
   }
   function sanitizeChar(ch) { const c = Object.assign({}, DEFAULT_CHAR); if (ch && typeof ch === 'object') for (const k in DEFAULT_CHAR) if (typeof ch[k] === 'string') c[k] = ch[k].slice(0, 24); return c; }
   function sendLobby() { Net.broadcast({ t: 'lobby', roster: App.roster, game: App.game }); }
   function renderLobby() {
-    $('#lobbyMode').textContent = (App.game === 'versus' ? t('versus') : t('coop')) + ' · ' + t('online');
+    $('#lobbyMode').textContent = (App.game === 'versus' ? t('versus') : App.game === 'spoiler' ? t('spoiler') : t('coop')) + ' · ' + t('online');
     const box = $('#lobbyPlayers'); box.innerHTML = '';
     App.roster.forEach(r => {
       const d = document.createElement('div'); d.className = 'lp' + (App.game === 'versus' ? ' t' + r.team : '');
       const cv = document.createElement('canvas'); cv.width = 240; cv.height = 260; d.appendChild(cv);
-      Art.drawChar(cv.getContext('2d'), r.ch, 120, 240, 170, { t: 1, fy: 1 });
+      Render.pchar(cv.getContext('2d'), r.ch, 120, 250, 220, { t: 1, fy: 1, still: 1 });
       const isMe = r.slot === App.mySlot && App.net === 'client' || r.slot === 0 && App.net === 'host';
       d.insertAdjacentHTML('beforeend', `<b>${escapeHtml(r.ch.name || t('p') + (r.slot + 1))}${isMe ? ' (' + t('you') + ')' : ''}</b>`);
       if (App.game === 'versus') {
@@ -193,7 +199,7 @@
       }
       box.appendChild(d);
     });
-    $('#lobbyHint').textContent = App.net === 'client' ? t('hostStarts') + (App.game === 'versus' ? '  ·  ' + t('switchTeam') : '') : (App.game === 'versus' ? t('switchTeam') : '');
+    $('#lobbyHint').textContent = (App.net === 'client' ? t('hostStarts') + (App.game === 'versus' ? '  ·  ' + t('switchTeam') : '') : (App.game === 'versus' ? t('switchTeam') : '')) + (App.game === 'spoiler' ? '  ·  ' + t('needThree') : '');
   }
   function switchTeam() {
     if (App.net === 'host') { const p = App.players[0]; p.team = 1 - p.team; App.roster = App.players.map(p => ({ slot: p.slot, ch: p.ch, team: p.team })); sendLobby(); renderLobby(); }
@@ -221,6 +227,9 @@
       case 'scene': clientScene(m); break;
       case 's': clientSnap(m); break;
       case 'prog': mergeProg(m.prog); break;
+      case 'role': Spoiler.onRole(m); break;
+      case 'sp': Spoiler.onState(m.st); break;
+      case 'sabok': Spoiler.onSabOk(); break;
       case 'banner': banner(m.text && typeof m.text === 'object' ? tr(m.text) : m.key ? t(m.key, localizeParams(m.p)) : ''); break;
     }
   }
@@ -228,12 +237,14 @@
 
   /* ================= SESSION (host / local) ================= */
   function beginSession() {
+    if (App.game === 'spoiler' && App.players.length < 3) { toast('🕵️ ' + t('needThree'), 3500); return; }
+    if (App.game === 'spoiler') Spoiler.reset();
     if (App.net === 'host') { App.roster = App.players.map(p => ({ slot: p.slot, ch: p.ch, team: p.team })); sendLobby(); }
     if (App.game === 'versus' && App.players.length > 1 && App.players.every(p => p.team === App.players[0].team)) { App.players.forEach((p, i) => p.team = i % 2); App.roster = App.players.map(p => ({ slot: p.slot, ch: p.ch, team: p.team })); sendLobby(); }
     gotoMap();
   }
   function openNodes() {
-    if (App.game === 'versus' || ALL) return App.game === 'versus' ? KITCHENS.map(k => k.id) : PATH.slice();
+    if (App.game !== 'coop' || ALL) return App.game !== 'coop' ? KITCHENS.map(k => k.id) : PATH.slice();
     const open = [];
     PATH.forEach((id, i) => {
       if (i < 2) return open.push(id);
@@ -248,7 +259,7 @@
     return id[0] === 'k' ? t('needArea', { a: tr(Explore.adef(prev).n) }) : t('needStar', { k: tr(Kitchen.kdef(prev).n) });
   }
   function gotoMap() {
-    const nodes = App.game === 'versus' ? KITCHENS.map(k => k.id) : PATH;
+    const nodes = App.game !== 'coop' ? KITCHENS.map(k => k.id) : PATH;
     const open = openNodes();
     let sel = App.M ? App.M.sel : 0; if (sel >= nodes.length) sel = 0;
     if (!App.M) { // start on the first open place that isn't finished yet
@@ -261,6 +272,7 @@
     App.scene = sc; App.paused = false; $('#pause').classList.remove('show'); show(null); Render.FX.list = [];
     view.cam = null;
     if (App.net === 'host') Net.broadcast(Object.assign({ t: 'scene', sc, game: App.game, roster: App.roster }, extra || {}));
+    Spoiler.render();
   }
   function enterNode(id) {
     if (!App.M.open.includes(id)) { Sfx.play('wrong'); return; }
@@ -272,7 +284,8 @@
     App.worlds = teams.map(tm => { const ps = App.players.filter(p => p.world === tm); const W = Kitchen.create(kid, tm, Math.max(1, ps.length)); Kitchen.spawn(W, ps); return W; });
     App.countdown = 3.2;
     setScene('kitchen', { kid, teams: teams.length });
-    banner(tr(Kitchen.kdef(kid).tip));
+    if (App.game === 'spoiler') { App.countdown = 7; Spoiler.startRound(App.worlds[0], App.players); }
+    else banner(tr(Kitchen.kdef(kid).tip));
   }
   function startArea(aid) {
     App.players.forEach(p => { p.world = 0; p.held = null; p.dlg = null; });
@@ -284,6 +297,7 @@
     setScene('explore', { aid });
   }
   function finishKitchen() {
+    if (App.game === 'spoiler') { Spoiler.endRound(App.worlds[0]); return; }
     const K = Kitchen.kdef(App.worlds[0].kid);
     const teams = App.worlds.map(W => {
       const ps = App.players.filter(p => p.world === W.team);
@@ -311,26 +325,37 @@
 
   /* ================= INPUT ================= */
   const keys = new Set();
-  const MAP_SINGLE = { u: ['ArrowUp', 'KeyW'], d: ['ArrowDown', 'KeyS'], l: ['ArrowLeft', 'KeyA'], r: ['ArrowRight', 'KeyD'], g: ['Space', 'KeyK', 'Enter', 'KeyF'], a: ['KeyX', 'KeyL', 'ShiftLeft', 'ShiftRight', 'KeyG', 'KeyJ'] };
+  const MAP_SINGLE = { u: ['ArrowUp', 'KeyW'], d: ['ArrowDown', 'KeyS'], l: ['ArrowLeft', 'KeyA'], r: ['ArrowRight', 'KeyD'], g: ['Space', 'KeyK', 'Enter', 'KeyF'], a: ['KeyX', 'KeyL', 'ShiftLeft', 'ShiftRight', 'KeyG', 'KeyJ'], s: ['KeyC', 'KeyQ'] };
   const MAP_P1 = { u: ['KeyW'], d: ['KeyS'], l: ['KeyA'], r: ['KeyD'], g: ['KeyF', 'Space'], a: ['KeyG', 'ShiftLeft'] };
   const MAP_P2 = { u: ['ArrowUp'], d: ['ArrowDown'], l: ['ArrowLeft'], r: ['ArrowRight'], g: ['KeyK', 'Enter', 'Period'], a: ['KeyL', 'ShiftRight', 'Slash'] };
   const tapped = new Set(); // keys pressed since the last poll, so very quick taps still count
   const readMap = m => { const o = {}; for (const k in m) o[k] = m[k].some(c => keys.has(c) || tapped.has(c)) ? 1 : 0; return o; };
   function applyInput(p, k) {
     if (!k) return; const o = p.inp;
-    if (k.g && !o.g) p.eg = 1; if (k.a && !o.a) p.ea = 1; if (k.u && !o.u) p.eu = 1; if (k.d && !o.d) p.ed = 1; if (k.l && !o.l) p.el = 1; if (k.r && !o.r) p.er = 1;
-    p.inp = { u: k.u | 0, d: k.d | 0, l: k.l | 0, r: k.r | 0, g: k.g | 0, a: k.a | 0 };
+    if (k.g && !o.g) p.eg = 1; if (k.a && !o.a) p.ea = 1; if (k.s && !o.s) p.es = 1; if (k.u && !o.u) p.eu = 1; if (k.d && !o.d) p.ed = 1; if (k.l && !o.l) p.el = 1; if (k.r && !o.r) p.er = 1;
+    p.inp = { u: k.u | 0, d: k.d | 0, l: k.l | 0, r: k.r | 0, g: k.g | 0, a: k.a | 0, s: k.s | 0 };
   }
   let lastSent = '';
+  // gamepads (standard layout): stick or d-pad move, A grab, X/B use, Y trick, Start pause
+  const pads = () => [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean);
+  const padStart = {};
+  function readPad(gp) {
+    const b = i => gp.buttons[i] && gp.buttons[i].pressed, ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+    const st = b(9); if (st && !padStart[gp.index] && App.scene) togglePause(); padStart[gp.index] = st;
+    return { u: ay < -0.45 || b(12), d: ay > 0.45 || b(13), l: ax < -0.45 || b(14), r: ax > 0.45 || b(15), g: b(0), a: b(1) || b(2), s: b(3) };
+  }
+  const orKeys = (a, b) => { if (!b) return a; const o = {}; for (const k of ['u', 'd', 'l', 'r', 'g', 'a', 's']) o[k] = (a[k] || b[k]) ? 1 : 0; return o; };
   function pollInput() {
-    if (App.net === 'local') { const [p1, p2] = App.players; if (p1) applyInput(p1, readMap(MAP_P1)); if (p2) applyInput(p2, readMap(MAP_P2)); }
-    else if (App.net === 'client') { const k = readMap(MAP_SINGLE); const s = JSON.stringify(k); if (s !== lastSent || performance.now() - C.lastIn > 500) { Net.send({ t: 'in', k }); lastSent = s; C.lastIn = performance.now(); } C.localKeys = k; }
-    else { const p = App.players[0]; if (p) applyInput(p, readMap(MAP_SINGLE)); }
+    const gps = pads();
+    if (App.net === 'local') { const [p1, p2] = App.players; if (p1) applyInput(p1, readMap(MAP_P1)); if (p2) applyInput(p2, readMap(MAP_P2)); gps.forEach((gp, k) => { const p = App.players[2 + k]; if (p) applyInput(p, readPad(gp)); }); }
+    else if (App.net === 'client') { const k = orKeys(readMap(MAP_SINGLE), gps[0] && readPad(gps[0])); const s = JSON.stringify(k); if (s !== lastSent || performance.now() - C.lastIn > 500) { Net.send({ t: 'in', k }); lastSent = s; C.lastIn = performance.now(); } C.localKeys = k; }
+    else { const p = App.players[0]; if (p) applyInput(p, orKeys(readMap(MAP_SINGLE), gps[0] && readPad(gps[0]))); }
     tapped.clear();
   }
   window.addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
     if (Tut.isOpen()) { e.preventDefault(); if (!e.repeat) Tut.key(e.code); return; }
+    if (App.scene === 'vote' && e.code !== 'Escape') { e.preventDefault(); if (!e.repeat) Spoiler.key(e.code); return; }
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && App.scene) e.preventDefault();
     if (e.code === 'Escape' && App.scene) { togglePause(); return; }
     keys.add(e.code); if (!e.repeat) tapped.add(e.code);
@@ -350,7 +375,13 @@
     // the cards pause the game on this device; leaving them from the pause menu keeps it paused
     pause: on => { if (App.net === 'client' || !App.scene) return; if (!on && $('#pause').classList.contains('show')) return; App.paused = on; },
   });
-  const tcodes = () => App.net === 'local' ? { u: 'KeyW', d: 'KeyS', l: 'KeyA', r: 'KeyD', g: 'KeyF', a: 'KeyG' } : { u: 'ArrowUp', d: 'ArrowDown', l: 'ArrowLeft', r: 'ArrowRight', g: 'Space', a: 'KeyX' };
+  Spoiler.init({
+    roster: () => App.roster, players: () => App.players, isHost: () => App.net === 'host', mySlot: () => App.net === 'client' ? App.mySlot : 0,
+    me: () => App.me, game: () => App.game, scene: () => App.scene, device: () => device,
+    send: m => Net.send(m), broadcast: m => { if (App.net === 'host') Net.broadcast(m); }, sendTo: (c, m) => Net.sendTo(c, m),
+    setScene: sc => setScene(sc), gotoMap: () => gotoMap(), sfx: n => Sfx.play(n), banner: s => banner(s),
+  });
+  const tcodes = () => App.net === 'local' ? { u: 'KeyW', d: 'KeyS', l: 'KeyA', r: 'KeyD', g: 'KeyF', a: 'KeyG', s: 'KeyC' } : { u: 'ArrowUp', d: 'ArrowDown', l: 'ArrowLeft', r: 'ArrowRight', g: 'Space', a: 'KeyX', s: 'KeyC' };
   const press = c => { if (!keys.has(c)) tapped.add(c); keys.add(c); }, release = c => keys.delete(c);
   (() => {
     const stick = $('#stick'), knob = $('#knob'); let pid = null, dirs = [];
@@ -388,16 +419,18 @@
     const tg = Sim.target(p, isSt); if (!tg) { if (h) { /* nothing to put it on */ } return out; }
     const [x, y] = tg, c = Kitchen.ch(W, x, y), s = W.st[y * 26 + x] || {}, K = Kitchen.kdef(W.kid), crate = K.crates[c];
     if (s.fire > 0) return out;
+    const role = W.roles && W.roles[p.slot];
+    if (Spoiler.canTrick(W, p)) { out.s = t('aSab'); }
     if (!h) {
-      if (crate) { out.g = t('aTake', { i: ingName(crate) }); out.gi = '🧺'; }
+      if (crate) { if (role !== 'chef' && !(s.jam > 0)) { out.g = t('aTake', { i: ingName(crate) }); out.gi = '🧺'; } }
       else if (c === 'P' && s.n > 0) { out.g = t('aPlate'); out.gi = '🍽️'; }
       else if (c === 'R' && s.n > 0) { out.g = t('aDirty'); out.gi = '🍽️'; }
       else if (c !== 'W' && s.item) { out.g = t('aPick'); }
-      if (c === 'C' && s.item && s.item.t === 'ing' && ING[s.item.id].chop && s.item.ch < 1) { out.a = t('aChop'); out.ai = '🔪'; }
-      if (c === 'W' && s.n > 0) { out.a = t('aWash'); out.ai = '🫧'; }
+      if (c === 'C' && s.item && s.item.t === 'ing' && ING[s.item.id].chop && s.item.ch < 1 && role !== 'runner') { out.a = t('aChop'); out.ai = '🔪'; }
+      if (c === 'W' && s.n > 0 && !(s.jam > 0)) { out.a = t('aWash'); out.ai = '🫧'; }
     } else {
       if (c === 'B') { out.g = t('aBin'); out.gi = '🗑️'; }
-      else if (c === 'D') { if (h.t === 'plate' && h.c.length) { out.g = t('aServe'); out.gi = '⭐'; } }
+      else if (c === 'D') { if (h.t === 'plate' && h.c.length && role !== 'runner') { out.g = t('aServe'); out.gi = '⭐'; } }
       else if (c === 'W') { if (h.t === 'dplates') { out.g = t('aSink'); out.gi = '🫧'; } }
       else if (c === 'P') { if (h.t === 'plate' && !h.c.length) out.g = t('aReturn'); }
       else if (crate) { if (h.t === 'plate') { out.g = t('aAdd'); } }
@@ -429,6 +462,7 @@
     else if (App.scene === 'kitchen' && me && App.worlds.length && !(App.countdown > 0)) o = kitchenActions(App.worlds[me.world || 0], me);
     else if (App.scene === 'explore' && me && App.E) o = exploreActions(App.E, me);
     const key = JSON.stringify(o) + Lang.cur; if (key === lastCtx) return; lastCtx = key;
+    { const b = $('.tb.sab'), on = !!o.s; if (on) b.querySelector('small').textContent = o.s; b.classList.toggle('hide', !on); if (!on && b.classList.contains('on')) { release(tcodes().s); b.classList.remove('on'); } }
     [['g', '.tb.grab'], ['a', '.tb.use']].forEach(([k, sel]) => {
       const b = $(sel); const on = !!o[k];
       if (on) { b.querySelector('span').textContent = o[k + 'i']; b.querySelector('small').textContent = o[k]; }
@@ -459,7 +493,7 @@
   $('#btnToMap').onclick = () => { if (App.net !== 'client') gotoMap(); };
   $('#btnQuit').onclick = () => quitToTitle();
   $('#btnPauseHow').onclick = () => Tut.openDeck([0, 1, 2, 3, 4]);
-  function quitToTitle() { Net.close(); App.net = 'none'; App.scene = null; App.M = null; App.paused = false; $('#pause').classList.remove('show'); show('title'); }
+  function quitToTitle() { Spoiler.reset(); Net.close(); App.net = 'none'; App.scene = null; App.M = null; App.paused = false; $('#pause').classList.remove('show'); show('title'); }
 
   /* ================= BANNERS & EVENTS ================= */
   function banner(text) { if (!text) return; App.banner = { text, t: 0 }; }
@@ -490,6 +524,8 @@
         case 'gate': Sfx.play('gate'); banner(t('gateOpen')); Render.FX.burst(e.x, e.y, '#ffe9a0', 20, null, 'star'); break;
         case 'chest': Sfx.play('reward'); Render.FX.burst(e.x, e.y, '#ffe9a0', 24, null, 'star'); { const it = [...HATS, ...FACES, ...BACKS].find(x => x.id === e.item); if (it) setTimeout(() => banner(t('newItem', { i: tr(it.n) })), 50); } break;
         case 'areadone': Sfx.play('gate'); break;
+        case 'nope': if (App.me.includes(e.slot)) { Sfx.play('wrong'); banner(t('nope_' + e.why)); } break;
+        case 'sab': Sfx.play('bonk'); Render.FX.burst(e.x, e.y - 0.3, '#b070ff', 16, w); Render.FX.add({ kind: 'text', text: '💨', x: e.x, y: e.y - 0.5, life: 1.2, w, size: 26 }); break;
       }
     }
   }
@@ -526,7 +562,7 @@
     } else if (App.scene === 'kitchen') {
       if (App.countdown > 0) { App.countdown -= dt; App.players.forEach(p => { p.eg = p.ea = 0; }); }
       else {
-        App.worlds.forEach(W => { const ps = App.players.filter(p => p.world === W.team); Kitchen.tick(W, ps, dt); W.ev.forEach(e => { e.w = W.team; evs.push(e); }); W.ev = []; });
+        App.worlds.forEach(W => { const ps = App.players.filter(p => p.world === W.team); Kitchen.tick(W, ps, dt); W.ev.forEach(e => { e.w = W.team; evs.push(e); }); W.ev = []; if (W.sabNote != null) { Spoiler.notifySab(W.sabNote); W.sabNote = null; } });
         if (App.worlds.every(W => W.done)) { App.endT = (App.endT || 0) + dt; if (App.endT > 1.6) { App.endT = 0; finishKitchen(); } }
       }
       App.players.forEach(p => { p.eu = p.ed = p.el = p.er = 0; });
@@ -535,6 +571,8 @@
       hostExploreProgress(evs);
       App.players.forEach(p => { p.el = p.er = 0; });
       if (App.E.exit) { App.E.exit = false; gotoMap(); }
+    } else if (App.scene === 'vote') {
+      Spoiler.hostTick(dt); App.players.forEach(p => { p.eg = p.ea = p.es = p.eu = p.ed = p.el = p.er = 0; });
     } else if (App.scene === 'results') {
       const hp = navInput();
       if (hp && (hp.eg || hp.ea)) gotoMap();
@@ -558,7 +596,7 @@
 
   /* ================= CLIENT MIRROR ================= */
   function clientScene(m) {
-    App.scene = m.sc; App.game = m.game; if (m.roster) App.roster = m.roster; show(null); $('#pause').classList.remove('show'); Render.FX.list = []; view.cam = null;
+    App.scene = m.sc; App.game = m.game; if (m.roster) App.roster = m.roster; show(null); $('#pause').classList.remove('show'); Render.FX.list = []; view.cam = null; Spoiler.render();
     if (m.sc === 'kitchen') { App.worlds = Array.from({ length: m.teams }, (_, i) => Kitchen.create(m.kid, i, 2)); }
     if (m.sc === 'explore') { App.E = Explore.create(m.aid, 2, null); }
     C.players = {};
@@ -591,13 +629,14 @@
     canvas.style.width = Math.floor(VW * s) + 'px'; canvas.style.height = Math.floor(VH * s) + 'px';
     canvas.width = Math.floor(VW * s * dpr); canvas.height = Math.floor(VH * s * dpr);
     view.scale = s * dpr;
+    G3.resize(Math.floor(VW * s), Math.floor(VH * s), dpr);
   }
   window.addEventListener('resize', resize); resize();
 
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; view.t += dt;
-    if (App.screen === 'title') drawTitle(view.t);
+    if (App.screen === 'title') { if (G3.ok) drawTitle3(dt); else drawTitle(view.t); }
     if (App.screen === 'creator') drawCreator(view.t);
     if (App.scene) {
       pollInput();
@@ -617,7 +656,68 @@
     }
     requestAnimationFrame(frame);
   }
+  /* ---------- 3D view ---------- */
+  const S3 = { kind: '', obj: null, list: [], map: null, stage: null, title: null };
+  const titleRow = () => [chars[0], chars[1], { species: 'fox', body: '#e8743b', acc: '#fff6ec', apron: '#7cc46a', hat: 'witch', face: 'none', back: 'scarf', eyes: 'sparkle' }, { species: 'panda', body: '#f8f8f4', acc: '#2f2f35', apron: '#ffd27a', hat: 'chef', face: 'blush', back: 'none', eyes: 'dot' }, { species: 'axolotl', body: '#f7b6d2', acc: '#e0507a', apron: '#8ed1fc', hat: 'flowercrown', face: 'none', back: 'fairywings', eyes: 'happy' }];
+  function drawTitle3(dt) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!S3.title) S3.title = Scenes.title(titleRow());
+    Scenes.updateTitle(S3.title, titleRow(), view.t, dt);
+    G3.render([{ scene: S3.title.scene, camera: S3.title.camera }]);
+  }
+  function draw3(dt) {
+    const t = view.t;
+    if (App.scene === 'map' && App.M) {
+      if (!S3.map) S3.map = Scenes.worldMap();
+      Scenes.updateMap(S3.map, App.M, App.players, t, dt);
+      G3.render([{ scene: S3.map.scene, camera: S3.map.camera }]);
+      Render.map3(ctx, App.M, prog, view);
+    } else if (App.scene === 'kitchen' && App.worlds.length) {
+      if (S3.kind !== 'kitchen' || S3.obj !== App.worlds[0]) { S3.kind = 'kitchen'; S3.obj = App.worlds[0]; S3.list = App.worlds.map(W => Scenes.kitchen(W)); Render.FX.list = []; }
+      const myP = App.players.find(p => App.me.includes(p.slot));
+      const split = App.game === 'versus' && App.net === 'local' && App.worlds.length > 1;
+      const shown = split ? App.worlds.map((W, i) => i) : [App.game === 'versus' && myP ? (myP.world || 0) : 0];
+      const views = shown.map((wi, k) => { const S = S3.list[wi], W = App.worlds[wi]; Scenes.updateKitchen(S, W, App.players.filter(p => (p.world || 0) === W.team), t, dt); return { scene: S.scene, camera: S.camera, rect: split ? [k * VW / 2, VH / 4, VW / 2, VH / 2] : null }; });
+      G3.render(views);
+      shown.forEach((wi, k) => { const W = App.worlds[wi], O = App.worlds[1 - wi], ps = App.players.filter(p => (p.world || 0) === W.team);
+        const v = Object.assign({}, view, App.game === 'versus' && O ? { other: split ? null : O.score, otherName: (W.team ? t_('teamA') : t_('teamB')) + ' ★', teamLabel: W.team ? t_('teamB') : t_('teamA'), teamColor: view.teamCols[W.team] } : {});
+        Render.kitchen3(ctx, W, ps, v, k, !split); if (!split) Spoiler.hud(ctx, W, view);
+        if (split) { ctx.save(); ctx.translate(k * VW / 2, VH / 4); ctx.scale(0.5, 0.5); Render.hud(ctx, W, Kitchen.kdef(W.kid), v); ctx.restore(); } });
+      if (split) { ctx.fillStyle = '#fff'; ctx.fillRect(VW / 2 - 2, VH / 4, 4, VH / 2); }
+      if (App.countdown > 0) { const n = Math.ceil(App.countdown - 0.2); Render.otxt(ctx, n > 0 ? String(n) : t_('go'), VW / 2, VH / 2, 110 + Math.sin(t * 10) * 4, '#ffe27a'); Render.otxt(ctx, tr(Kitchen.kdef(App.worlds[0].kid).n), VW / 2, VH / 2 - 100, 34, '#fff'); }
+    } else if (App.scene === 'explore' && App.E) {
+      if (S3.kind !== 'explore' || S3.obj !== App.E) { S3.kind = 'explore'; S3.obj = App.E; S3.list = [Scenes.explore(App.E)]; Render.FX.list = []; }
+      const S = S3.list[0];
+      Scenes.updateExplore(S, App.E, App.players, App.players.filter(p => App.me.includes(p.slot)), t, dt);
+      G3.render([{ scene: S.scene, camera: S.camera }]);
+      Render.explore3(ctx, App.E, App.players, view);
+    } else if (App.scene === 'results' && App.R) {
+      if (!S3.stage) S3.stage = Scenes.stage();
+      const rows = []; const teams = App.R.teams;
+      teams.forEach((tm, i) => tm.chars.forEach((c, k) => { const n = tm.chars.length, base = teams.length > 1 ? (i ? 2.6 : -2.6) : 0; rows.push({ slot: i * 10 + k, ch: c, x: base + (k - (n - 1) / 2) * 1.25, z: 1.2, happy: tm.stars >= 1 || App.R.winner === i, act: tm.stars >= 2 || App.R.winner === i ? 'cheer' : null, s: 1.3 }); }));
+      Scenes.updateStage(S3.stage, rows, t, dt);
+      G3.render([{ scene: S3.stage.scene, camera: S3.stage.camera }]);
+      App.R.unlock = resultsUnlockText(App.R); Render.results(ctx, App.R, view);
+    } else if (App.scene === 'vote') {
+      if (!S3.stage) S3.stage = Scenes.stage();
+      const n = App.roster.length, R = (Spoiler.state.pubSt || {}).result || (App.net === 'host' ? Spoiler.state.result : null);
+      const rows = App.roster.map((r, k) => ({ slot: 100 + r.slot, ch: r.ch, x: (k - (n - 1) / 2) * 1.6, z: 1.4, happy: R ? (r.slot === R.traitor) !== R.caught : false, act: R && r.slot === R.traitor ? (R.caught ? null : 'cheer') : 'wave', s: 1.3 }));
+      Scenes.updateStage(S3.stage, rows, t, dt);
+      G3.render([{ scene: S3.stage.scene, camera: S3.stage.camera }]);
+    }
+  }
+  const t_ = k => t(k);
   function draw(dt) {
+    if (G3.ok) {
+      ctx.setTransform(view.scale, 0, 0, view.scale, 0, 0); ctx.clearRect(0, 0, VW, VH);
+      view.me = App.me; view.host = App.net !== 'client'; view.local2 = App.net === 'local';
+      view.teamCols = App.game === 'versus' ? ['#e8843a', '#6a6ae6'] : null;
+      view.roleIcon = App.game === 'spoiler' ? Spoiler.roleIcon : null; view.dt = dt;
+      draw3(dt);
+      if (Tut.active()) drawTutArrow();
+      drawBanner(dt);
+      return;
+    }
     ctx.setTransform(view.scale, 0, 0, view.scale, 0, 0);
     ctx.clearRect(0, 0, VW, VH);
     view.me = App.me; view.host = App.net !== 'client'; view.local2 = App.net === 'local';
@@ -639,9 +739,13 @@
     }
     else if (App.scene === 'explore' && App.E) Render.explore(ctx, App.E, App.players, view);
     else if (App.scene === 'results' && App.R) { App.R.unlock = resultsUnlockText(App.R); Render.results(ctx, App.R, view); }
+    else if (App.scene === 'vote') { ctx.fillStyle = '#2a1f4a'; ctx.fillRect(0, 0, VW, VH); }
+    if (App.scene === 'kitchen' && App.worlds.length && App.game === 'spoiler') { view.dt = dt; Spoiler.hud(ctx, App.worlds[0], view); }
     // tutorial arrow above the next thing to use
     if ((App.scene === 'kitchen' || App.scene === 'explore') && Tut.active()) drawTutArrow();
-    // banner
+    drawBanner(dt);
+  }
+  function drawBanner(dt) {
     if (App.banner) { const b = App.banner; b.t += dt; const a = Math.min(1, b.t * 4, (4 - b.t) * 2); if (b.t > 4) App.banner = null; else {
       ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.font = Render.f(22, 700); const lines = Render.wrap(ctx, b.text, 760); const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 48;
       const y = App.scene === 'explore' ? 120 : 112; Render.panel(ctx, VW / 2 - w / 2, y, w, 22 + lines.length * 30, 'rgba(60,40,80,.92)', '#ffd27a'); lines.forEach((l, i) => Render.txt(ctx, l, VW / 2, y + 26 + i * 30, 22, '#fff6d0', 'center', 700)); ctx.restore(); } }
@@ -655,8 +759,9 @@
       if (App.game === 'versus' && App.net === 'local') return;
       world = App.worlds[mine[0].world || 0]; if (!world) return;
       ox = Math.round((VW - world.w * T) / 2); oy = Math.round(100 + (VH - 100 - world.h * T) / 2);
-    } else { world = App.E; if (!world || !view.cam) return; ox = -Math.round(view.cam.x); oy = -Math.round(view.cam.y); }
+    } else { world = App.E; if (!world || !view.cam && !G3.ok) return; ox = view.cam ? -Math.round(view.cam.x) : 0; oy = view.cam ? -Math.round(view.cam.y) : 0; }
     const tg = Tut.target(world, mine[0]); if (!tg) return;
+    if (G3.ok) { const q = G3.project(tg[0] + 0.5, App.scene === 'explore' ? 2.5 : 1.45, tg[1] + 0.5); if (!q) return; ox = q.x - (tg[0] + 0.5) * T; oy = q.y - tg[1] * T + (App.scene === 'explore' ? 72 : 8); }
     const x = ox + (tg[0] + 0.5) * T, y = oy + tg[1] * T - (App.scene === 'explore' ? 72 : 8) - Math.abs(Math.sin(view.t * 5)) * 12;
     ctx.save(); ctx.lineWidth = 4; ctx.strokeStyle = '#7a3a6a'; ctx.fillStyle = '#ffe27a';
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 16, y - 20); ctx.lineTo(x - 7, y - 20); ctx.lineTo(x - 7, y - 36); ctx.lineTo(x + 7, y - 36); ctx.lineTo(x + 7, y - 20); ctx.lineTo(x + 16, y - 20); ctx.closePath();
