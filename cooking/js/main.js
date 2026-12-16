@@ -29,6 +29,7 @@
     if (App.applyDevice) App.applyDevice();
     if (App.screen === 'creator') buildCreator();
     if (App.screen === 'lobby') renderLobby();
+    if (App.screen === 'howScreen') Tut.renderHow();
   }
   let toastT = 0;
   function toast(s, ms) { const e = $('#toast'); e.textContent = s; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), ms || 2600); }
@@ -126,7 +127,8 @@
   /* ================= SETUP / LOBBY ================= */
   $('#btnPlay').onclick = () => { Sfx.ensure(); show('setup'); updateSetup(); };
   $('#btnChar').onclick = () => { who = 0; show('creator'); buildCreator(); };
-  $('#btnHow').onclick = () => show('howScreen');
+  $('#btnHow').onclick = () => { show('howScreen'); Tut.renderHow(); };
+  $('#btnReplayTut').onclick = () => { Tut.reset(); toast(t('tutReplayed')); };
   $$('[data-back]').forEach(b => b.onclick = () => show(b.dataset.back));
   $('#langBtn').onclick = () => { Lang.set(Lang.cur === 'en' ? 'zh' : 'en'); applyLang(); };
   $$('.mode').forEach(b => b.onclick = () => { App.game = b.dataset.mode; $$('.mode').forEach(x => x.classList.toggle('sel', x === b)); updateSetup(); });
@@ -328,6 +330,7 @@
   }
   window.addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
+    if (Tut.isOpen()) { e.preventDefault(); if (!e.repeat) Tut.key(e.code); return; }
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && App.scene) e.preventDefault();
     if (e.code === 'Escape' && App.scene) { togglePause(); return; }
     keys.add(e.code); if (!e.repeat) tapped.add(e.code);
@@ -342,6 +345,11 @@
   function applyDevice() { document.body.classList.toggle('touch', device === 'mobile'); $('#btnDevice').textContent = device === 'mobile' ? t('mobileMode') : t('pcMode'); }
   $('#btnDevice').onclick = () => { device = device === 'mobile' ? 'pc' : 'mobile'; store.set('moonpot-device', device); applyDevice(); Sfx.play('ui'); };
   App.applyDevice = applyDevice; applyDevice();
+  Tut.init({
+    device: () => device, net: () => App.net, sfx: n => Sfx.play(n),
+    // the cards pause the game on this device; leaving them from the pause menu keeps it paused
+    pause: on => { if (App.net === 'client' || !App.scene) return; if (!on && $('#pause').classList.contains('show')) return; App.paused = on; },
+  });
   const tcodes = () => App.net === 'local' ? { u: 'KeyW', d: 'KeyS', l: 'KeyA', r: 'KeyD', g: 'KeyF', a: 'KeyG' } : { u: 'ArrowUp', d: 'ArrowDown', l: 'ArrowLeft', r: 'ArrowRight', g: 'Space', a: 'KeyX' };
   const press = c => { if (!keys.has(c)) tapped.add(c); keys.add(c); }, release = c => keys.delete(c);
   (() => {
@@ -450,6 +458,7 @@
   $('#btnResume').onclick = () => { App.paused = false; $('#pause').classList.remove('show'); };
   $('#btnToMap').onclick = () => { if (App.net !== 'client') gotoMap(); };
   $('#btnQuit').onclick = () => quitToTitle();
+  $('#btnPauseHow').onclick = () => Tut.openDeck([0, 1, 2, 3, 4]);
   function quitToTitle() { Net.close(); App.net = 'none'; App.scene = null; App.M = null; App.paused = false; $('#pause').classList.remove('show'); show('title'); }
 
   /* ================= BANNERS & EVENTS ================= */
@@ -601,6 +610,10 @@
       Render.FX.update(dt);
       draw(dt);
       updateTouchButtons();
+      const mine = App.players.filter(p => App.me.includes(p.slot));
+      const splitView = App.game === 'versus' && App.net === 'local';
+      const tw = App.scene === 'kitchen' && !splitView && mine.length ? App.worlds[mine[0].world || 0] : App.scene === 'explore' ? App.E : null;
+      Tut.update(App.scene, dt, tw, tw ? mine.filter(p => App.scene !== 'kitchen' || (p.world || 0) === (mine[0].world || 0)) : []);
     }
     requestAnimationFrame(frame);
   }
@@ -626,11 +639,28 @@
     }
     else if (App.scene === 'explore' && App.E) Render.explore(ctx, App.E, App.players, view);
     else if (App.scene === 'results' && App.R) { App.R.unlock = resultsUnlockText(App.R); Render.results(ctx, App.R, view); }
+    // tutorial arrow above the next thing to use
+    if ((App.scene === 'kitchen' || App.scene === 'explore') && Tut.active()) drawTutArrow();
     // banner
     if (App.banner) { const b = App.banner; b.t += dt; const a = Math.min(1, b.t * 4, (4 - b.t) * 2); if (b.t > 4) App.banner = null; else {
       ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.font = Render.f(22, 700); const lines = Render.wrap(ctx, b.text, 760); const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 48;
       const y = App.scene === 'explore' ? 120 : 112; Render.panel(ctx, VW / 2 - w / 2, y, w, 22 + lines.length * 30, 'rgba(60,40,80,.92)', '#ffd27a'); lines.forEach((l, i) => Render.txt(ctx, l, VW / 2, y + 26 + i * 30, 22, '#fff6d0', 'center', 700)); ctx.restore(); } }
     if (App.net === 'local' && App.scene && view.t < 9999 && App.scene !== 'results') Render.txt(ctx, t('controlsLocal'), VW / 2, VH - 8, 12, 'rgba(255,255,255,.6)', 'center', 600);
+  }
+
+  function drawTutArrow() {
+    const mine = App.players.filter(p => App.me.includes(p.slot)); if (!mine.length) return;
+    let ox, oy, world; const T = Render.T;
+    if (App.scene === 'kitchen') {
+      if (App.game === 'versus' && App.net === 'local') return;
+      world = App.worlds[mine[0].world || 0]; if (!world) return;
+      ox = Math.round((VW - world.w * T) / 2); oy = Math.round(100 + (VH - 100 - world.h * T) / 2);
+    } else { world = App.E; if (!world || !view.cam) return; ox = -Math.round(view.cam.x); oy = -Math.round(view.cam.y); }
+    const tg = Tut.target(world, mine[0]); if (!tg) return;
+    const x = ox + (tg[0] + 0.5) * T, y = oy + tg[1] * T - (App.scene === 'explore' ? 72 : 8) - Math.abs(Math.sin(view.t * 5)) * 12;
+    ctx.save(); ctx.lineWidth = 4; ctx.strokeStyle = '#7a3a6a'; ctx.fillStyle = '#ffe27a';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 16, y - 20); ctx.lineTo(x - 7, y - 20); ctx.lineTo(x - 7, y - 36); ctx.lineTo(x + 7, y - 36); ctx.lineTo(x + 7, y - 20); ctx.lineTo(x + 16, y - 20); ctx.closePath();
+    ctx.stroke(); ctx.fill(); ctx.restore();
   }
 
   // first paint
