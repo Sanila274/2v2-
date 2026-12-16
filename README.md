@@ -19,6 +19,7 @@ A cozy co-op cooking adventure for 1–4 players. Play at https://sanila274.gith
 ## Modes
 - **Co-op adventure**: cook together through 6 kitchens and explore 5 magical areas on the world map.
 - **Versus 2v2**: two teams of two cook in matching kitchens. Highest score wins.
+- **Secret Spoiler** (3–4 players, online): everyone gets a job. Chefs cook and serve, assistants bring ingredients and wash plates. One player is secretly the Spoiler and quietly causes trouble (jams a crate, turns up a stove, hides a plate). After each round everyone votes on who did it. 3 rounds, then final scores.
 - **Solo** (arrow keys) and **two on one keyboard** (P1 WASD, P2 arrows) for quick play and testing.
 - **Online**: one person chooses *Host online game* and shares the 5-letter room code. Friends on other devices choose *Join with code*. Up to 4 players.
 
@@ -28,7 +29,13 @@ A cozy co-op cooking adventure for 1–4 players. Play at https://sanila274.gith
 | Move | Arrow keys | WASD | Arrow keys |
 | Grab / drop / talk | Space | F | K or Enter |
 | Chop / wash / spray | X | G | L or Shift |
+| Trick (Spoiler only) | C or Q | | |
 | Pause | Esc | Esc | Esc |
+
+Gamepads work too: plug in one or two to play with 3 or 4 people on the same computer (A grab, X/B chop, Y trick, Start pause).
+
+## 3D
+The whole game is drawn in 3D with three.js (bundled in `cooking/js/vendor`). If a device can't run WebGL it falls back to the old 2D drawing. Add `?flat` to the address to force 2D.
 
 ## Phones and tablets
 The title screen has a PC / Mobile switch (it picks one automatically). In Mobile mode, turn the phone sideways: the joystick on the left moves you, and action buttons pop up on the right only when you are next to something, labelled with what they do (Take Tomato, Chop, Serve, Talk…). Tap places on the world map to pick them, and tap again to go in. The ⏸ button pauses and ⛶ goes full screen.

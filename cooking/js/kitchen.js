@@ -32,7 +32,14 @@ const Kitchen = (() => {
   function spawn(W, players) {
     const spots = [];
     W.grid.forEach((row, y) => [...row].forEach((c, x) => { if ('1234'.includes(c)) spots[+c - 1] = [x + 0.5, y + 0.5]; }));
-    players.forEach((p, i) => { const s = spots[i] || [spots[0][0] + 1 + i * 0.7, spots[0][1]]; p.x = s[0]; p.y = s[1]; p.vx = p.vy = 0; p.held = null; p.fx = 0; p.fy = 1; p.stun = 0; p.dlg = null; });
+    // players 3 and 4 start on the nearest free floor next to the first two
+    const taken = new Set(spots.filter(Boolean).map(([x, y]) => Math.floor(x) + ',' + Math.floor(y)));
+    for (let i = 0; i < players.length; i++) if (!spots[i]) {
+      const st = spots[i % 2] || spots[0], q = [[Math.floor(st[0]), Math.floor(st[1])]], seen = new Set([q[0] + '']);
+      while (q.length) { const [x, y] = q.shift(); if (!taken.has(x + ',' + y) && '.1234'.includes(ch(W, x, y))) { spots[i] = [x + 0.5, y + 0.5]; taken.add(x + ',' + y); break; }
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + dx) + ',' + (y + dy); if (!seen.has(k) && !solid(W, x + dx, y + dy)) { seen.add(k); q.push([x + dx, y + dy]); } } }
+    }
+    players.forEach((p, i) => { const s = spots[i] || [spots[0][0], spots[0][1]]; p.x = s[0]; p.y = s[1]; p.vx = p.vy = 0; p.held = null; p.fx = 0; p.fy = 1; p.stun = 0; p.dlg = null; });
   }
 
   /* ---------- components ---------- */
@@ -64,8 +71,9 @@ const Kitchen = (() => {
     const h = p.held;
     const crate = KITCHENS.find(k => k.id === W.kid).crates[c];
     const ev = (type, extra) => W.ev.push(Object.assign({ type, x: x + 0.5, y: y + 0.5 }, extra));
+    const role = W.roles && W.roles[p.slot];
     if (!h) {
-      if (crate) { p.held = { t: 'ing', id: crate, ch: 0 }; ev('pick'); return; }
+      if (crate) { if (s.jam > 0) { ev('nope', { slot: p.slot, why: 'jammed' }); return; } if (role === 'chef') { ev('nope', { slot: p.slot, why: 'noCrate' }); return; } p.held = { t: 'ing', id: crate, ch: 0 }; ev('pick'); return; }
       if (c === 'P') { if (s.n > 0) { s.n--; p.held = { t: 'plate', c: [] }; ev('pick'); } return; }
       if (c === 'R') { if (s.n > 0) { p.held = { t: 'dplates', n: s.n }; s.n = 0; ev('pick'); } return; }
       if (c === 'W') return;
@@ -77,7 +85,7 @@ const Kitchen = (() => {
       if (h.t === 'ing') p.held = null; else if (h.t === 'plate') h.c = []; else if (h.t === 'pot' || h.t === 'pan' || h.t === 'tin') vesEmpty(h); else return;
       ev('trash'); return;
     }
-    if (c === 'D') { if (h.t === 'plate' && h.c.length) serve(W, p, x, y); return; }
+    if (c === 'D') { if (h.t === 'plate' && h.c.length) { if (role === 'runner') { ev('nope', { slot: p.slot, why: 'noServe' }); return; } serve(W, p, x, y); } return; }
     if (c === 'W') { if (h.t === 'dplates') { s.n += h.n; p.held = null; ev('drop'); } return; }
     if (c === 'P') { if (h.t === 'plate' && !h.c.length) { s.n++; p.held = null; ev('drop'); } return; }
     if (c === 'R' || crate) {
@@ -133,12 +141,44 @@ const Kitchen = (() => {
     const [x, y] = tg, i = y * 26 + x, c = ch(W, x, y), s = W.st[i];
     if (!s || s.fire > 0) return;
     if (c === 'C' && s.item && s.item.t === 'ing' && ING[s.item.id].chop && s.item.ch < 1) {
+      if (W.roles && W.roles[p.slot] === 'runner') { if (p.ea) W.ev.push({ type: 'nope', slot: p.slot, why: 'noChop', x: x + 0.5, y: y + 0.5 }); return; }
       p.act = 'chop'; s.item.ch = Math.min(1, s.item.ch + dt / 1.5);
       if (s.item.ch >= 1) W.ev.push({ type: 'chopped', x: x + 0.5, y: y + 0.5 });
     } else if (c === 'W' && s.n > 0) {
+      if (s.jam > 0) { if (p.ea) W.ev.push({ type: 'nope', slot: p.slot, why: 'jammed', x: x + 0.5, y: y + 0.5 }); return; }
       p.act = 'wash'; s.p += dt / 1.7;
       if (s.p >= 1) { s.p = 0; s.n--; const pi = Object.keys(W.st).find(k => ch(W, k % 26, Math.floor(k / 26)) === 'P'); if (pi) W.st[pi].n++; W.ev.push({ type: 'washed', x: x + 0.5, y: y + 0.5 }); }
     }
+  }
+
+  /* ---------- secret spoiler tricks ---------- */
+  // what the spoiler could do to the station in front of them (also used for the phone button)
+  function sabTarget(W, p) {
+    const tg = Sim.target(p, (x, y) => isStation(W, x, y)); if (!tg) return null;
+    const [x, y] = tg, i = y * 26 + x, c = ch(W, x, y), s = W.st[i]; if (!s || s.fire > 0) return null;
+    const crate = KITCHENS.find(k => k.id === W.kid).crates[c], it = s.item;
+    if (it && (it.t === 'pot' || it.t === 'pan' || it.t === 'tin') && it.c.length && it.st !== 'burnt') return { i, kind: 'heat' };
+    if (crate) return s.jam > 0 ? null : { i, kind: 'jam' };
+    if (c === 'P' && s.n > 0) return { i, kind: 'plate' };
+    if (c === 'W') return s.jam > 0 ? null : { i, kind: 'clog' };
+    if (it && it.t === 'ing') return { i, kind: 'spoil' };
+    return null;
+  }
+  function sabotage(W, p) {
+    if (W.sabCd > 0) return;
+    const tg = sabTarget(W, p); if (!tg) return;
+    W.sabQ = W.sabQ || []; W.sabQ.push({ t: 1.6, i: tg.i, kind: tg.kind }); W.sabCd = 16; W.sabs = (W.sabs || 0) + 1;
+    W.sabNote = p.slot; // told privately to the spoiler, never broadcast
+  }
+  function applySab(W, q) {
+    const s = W.st[q.i]; if (!s) return; const it = s.item, x = q.i % 26 + 0.5, y = Math.floor(q.i / 26) + 0.5;
+    if (q.kind === 'heat' && it && it.c && it.c.length && it.st !== 'burnt') { it.p = 1; it.st = 'done'; it.b = Math.max(it.b || 0, 0.82); }
+    else if (q.kind === 'jam') s.jam = 12;
+    else if (q.kind === 'clog') s.jam = 10;
+    else if (q.kind === 'plate' && s.n > 0) { s.n--; const ri = Object.keys(W.st).find(k => ch(W, k % 26, Math.floor(k / 26)) === 'R'); if (ri) W.st[ri].n++; }
+    else if (q.kind === 'spoil' && it && it.t === 'ing') s.item = null;
+    else return;
+    W.ev.push({ type: 'sab', x, y, kind: q.kind });
   }
 
   /* ---------- tick ---------- */
@@ -175,6 +215,12 @@ const Kitchen = (() => {
       if (g.on && g.t > 4) { g.on = 0; g.t = 0; g.dx = 0; g.dy = 0; }
     }
     if (K.challenge === 'vents') W.vt += dt;
+    // secret spoiler: delayed tricks, jams wearing off
+    if (W.roles) {
+      if (W.sabCd > 0) W.sabCd -= dt;
+      for (let i = (W.sabQ || []).length - 1; i >= 0; i--) { const q = W.sabQ[i]; q.t -= dt; if (q.t <= 0) { W.sabQ.splice(i, 1); applySab(W, q); } }
+      for (const k in W.st) if (W.st[k].jam > 0) { W.st[k].jam -= dt; if (W.st[k].jam <= 0) delete W.st[k].jam; }
+    }
     // stations: cooking, fire
     for (const k in W.st) {
       const s = W.st[k], idx = +k, x = idx % 26, y = Math.floor(idx / 26), c = W.grid[y][x];
@@ -218,8 +264,9 @@ const Kitchen = (() => {
       if (p.stun <= 0) {
         if (p.eg) { grab(W, p); }
         if (p.inp.a) use(W, p, dt); else p.act = null;
+        if (p.es && W.roles && W.traitor === p.slot) sabotage(W, p);
       }
-      p.eg = 0; p.ea = 0;
+      p.eg = 0; p.ea = 0; p.es = 0;
     }
     Sim.separate(players);
   }
@@ -229,7 +276,7 @@ const Kitchen = (() => {
     return ph > 6 ? 2 : ph > 4.6 ? 1 : 0;
   }
   function stars(W) { const K = kdef(W.kid); const sc = W.np === 1 ? 0.65 : 1; return K.stars.filter(s => W.score >= Math.round(s * sc)).length; }
-  function snap(W) { return { st: W.st, orders: W.orders, score: W.score, served: W.served, missed: W.missed, time: W.time, bridge: W.bridge, bt: W.bt, gust: W.gust, vt: W.vt, done: W.done }; }
+  function snap(W) { return { roles: W.roles, sabs: W.sabs, st: W.st, orders: W.orders, score: W.score, served: W.served, missed: W.missed, time: W.time, bridge: W.bridge, bt: W.bt, gust: W.gust, vt: W.vt, done: W.done }; }
 
-  return { create, spawn, tick, solid, ch, ventState, stars, snap, kdef, vessel };
+  return { create, spawn, tick, solid, ch, ventState, stars, snap, kdef, vessel, sabTarget };
 })();

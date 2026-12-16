@@ -343,7 +343,7 @@ const Render = (() => {
       else if (d.ph === 'wait') text = t('waitTrial');
       else text = tr(nn[d.ph] || nn.done);
     }
-    if (look) { rr(ctx, 56, Y + 16, 120, H - 32, 14, '#efe6f6'); Art.drawChar(ctx, look, 116, Y + H - 28, 88, { t: performance.now() / 1000, fy: 1 }); }
+    if (look) { rr(ctx, 56, Y + 16, 120, H - 32, 14, '#efe6f6'); pchar(ctx, look, 116, Y + H - 22, 104, { t: performance.now() / 1000, fy: 1, act: 'wave' }); }
     const tx = look ? 196 : 70;
     if (name) txt(ctx, name, tx, Y + 26, 19, '#8a4a8f', 'left', 700);
     ctx.font = f(20, 500); const lines = wrap(ctx, text, VW - 80 - tx - (choices ? 300 : 40));
@@ -395,30 +395,127 @@ const Render = (() => {
     else { txt(ctx, '✨ ' + t('gift', { i: tr(ING[K.gift].n) }), 64, VH - 56, 16, '#6a5070', 'left', 600); Art.drawIng(ctx, K.gift, false, 64 + ctx.measureText('✨ ' + t('gift', { i: tr(ING[K.gift].n) })).width + 22, VH - 56, 12, t0); A_trials(ctx, K, prog, VW - 360, VH - 70, t0); }
     txt(ctx, view.host ? t('mapHelp') : t('mapHelpClient'), VW - 64, VH - 30, 14, '#a890b0', 'right', 600);
   }
-  function A_trials(ctx, A, prog, x, y, t0) { const P = (prog.areas && prog.areas[A.id]) || {}; A.npcs.forEach((n, i) => { const look = Object.assign({ apron: 'none', hat: 'none', face: 'none', back: 'none', eyes: 'dot' }, n.look); Art.drawChar(ctx, look, x + i * 70, y + 20, 44, { t: t0 + i, fy: 1 }); if (P[n.id]) txt(ctx, '✓', x + i * 70 + 20, y - 30, 20, '#3a8a3a', 'center', 700); }); }
+  function A_trials(ctx, A, prog, x, y, t0) { const P = (prog.areas && prog.areas[A.id]) || {}; A.npcs.forEach((n, i) => { const look = Object.assign({ apron: 'none', hat: 'none', face: 'none', back: 'none', eyes: 'dot' }, n.look); pchar(ctx, look, x + i * 70, y + 24, 52, { t: t0 + i, fy: 1, still: 1 }); if (P[n.id]) txt(ctx, '✓', x + i * 70 + 20, y - 30, 20, '#3a8a3a', 'center', 700); }); }
 
   /* ================= RESULTS ================= */
   function results(ctx, R, view) {
-    const t0 = view.t; const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#2a1f4a'); g.addColorStop(1, '#5a3a6a'); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
-    for (let i = 0; i < 50; i++) star(ctx, (i * 137) % VW, (i * 71) % VH, 2 + (i % 3), `rgba(255,255,220,${0.3 + 0.4 * Math.sin(t0 * 2 + i)})`);
+    const t0 = view.t, three = G3.ok; if (!three) { const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#2a1f4a'); g.addColorStop(1, '#5a3a6a'); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH); }
+    if (!three) for (let i = 0; i < 50; i++) star(ctx, (i * 137) % VW, (i * 71) % VH, 2 + (i % 3), `rgba(255,255,220,${0.3 + 0.4 * Math.sin(t0 * 2 + i)})`);
     const K = Kitchen.kdef(R.kid);
     otxt(ctx, tr(K.n) + ' · ' + t('results'), VW / 2, 70, 38, '#ffe9a0');
     const teams = R.teams; const w = teams.length > 1 ? 520 : 640;
     teams.forEach((tm, i) => {
       const x = teams.length > 1 ? VW / 2 - 540 + i * 560 : VW / 2 - w / 2, y = 130;
-      panel(ctx, x, y, w, 440, 'rgba(255,250,242,.97)', R.winner === i ? '#e0a030' : '#8a6a8f');
+      panel(ctx, x, y, w, three ? 290 : 440, three ? 'rgba(255,250,242,.9)' : 'rgba(255,250,242,.97)', R.winner === i ? '#e0a030' : '#8a6a8f');
       if (teams.length > 1) txt(ctx, (tm.lk ? t('teamB') : t('teamA')) + (R.winner === i ? ' 👑 ' + t('youWin') : ''), x + w / 2, y + 34, 24, tm.color, 'center', 700);
       for (let s = 0; s < 3; s++) { const on = s < tm.stars, sc = on ? 1 + 0.08 * Math.sin(t0 * 4 + s) : 1; star(ctx, x + w / 2 - 90 + s * 90, y + 110, 36 * sc, on ? '#ffd23a' : '#e0d8e8', '#a8862a'); }
       txt(ctx, t('score') + '  ' + tm.score, x + w / 2, y + 190, 34, '#4a3450', 'center', 700);
       txt(ctx, t('served') + ' ' + tm.served + '   ·   ' + t('missed') + ' ' + tm.missed, x + w / 2, y + 236, 19, '#6a5070', 'center', 600);
       const th = K.stars.map(s => Math.round(s * (tm.np === 1 ? 0.65 : 1)));
       txt(ctx, '★ ' + th[0] + '   ★★ ' + th[1] + '   ★★★ ' + th[2], x + w / 2, y + 270, 15, '#a890b0', 'center', 600);
-      tm.chars.forEach((c, k) => Art.drawChar(ctx, c, x + w / 2 - (tm.chars.length - 1) * 50 + k * 100, y + 400, 70, { t: t0 * (tm.stars ? 1.6 : 0.6) + k, moving: tm.stars >= 2, fy: 1 }));
+      if (!three) tm.chars.forEach((c, k) => Art.drawChar(ctx, c, x + w / 2 - (tm.chars.length - 1) * 50 + k * 100, y + 400, 70, { t: t0 * (tm.stars ? 1.6 : 0.6) + k, moving: tm.stars >= 2, fy: 1 }));
     });
     if (R.unlock) otxt(ctx, R.unlock, VW / 2, 600, 22, '#a8ffb0');
     if (R.tie) otxt(ctx, t('tie'), VW / 2, 600, 26, '#fff');
     otxt(ctx, view.host ? t('continue') : t('hostContinue'), VW / 2, 670, 20, '#fff');
   }
 
-  return { kitchen, explore, worldMap, results, FX, T, VW, VH, otxt, txt, panel, wrap, f };
+
+  /* ================= 3D OVERLAYS (labels, bars and HUD drawn over the 3D view) ================= */
+  // a character picture for HUD panels: 3D when available
+  function pchar(ctx, ch, x, y, size, o) { if (G3.ok) Models.portrait(ctx, ch, x, y, size, o || {}); else Art.drawChar(ctx, ch, x, y, size, o || {}); }
+  FX.draw3 = function (ctx, vi, wid) {
+    for (const p of this.list) {
+      if (p.w != null && wid != null && p.w !== wid) continue;
+      if (p.x0 == null) { p.x0 = p.x; p.y0 = p.y; }
+      const b = G3.project(p.x0, 1.0, p.y0, vi); if (!b) continue;
+      const k = p.age / p.life, x = b.x + (p.x - p.x0) * 40, y = b.y + (p.y - p.y0) * 40;
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - k);
+      if (p.kind === 'text') { ctx.font = f(p.size || 22, 700); ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(40,20,40,.7)'; ctx.strokeText(p.text, x, y - k * 40); ctx.fillStyle = p.col || '#ffe27a'; ctx.fillText(p.text, x, y - k * 40); }
+      else if (p.kind === 'star') star(ctx, x, y, (p.r || 5) * (1 - k * 0.5), p.col || '#ffe27a');
+      else if (p.kind === 'ring') { ctx.strokeStyle = p.col || '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 6 + k * (p.r || 40), 0, Math.PI * 2); ctx.stroke(); }
+      else el(ctx, x, y, (p.r || 5) * (1 + k), (p.r || 5) * (1 + k), p.col || 'rgba(255,255,255,.8)');
+      ctx.restore();
+    }
+  };
+  function nameTag(ctx, p, view, vi, h) {
+    const q = G3.project(p.x, h || 1.55, p.y, vi); if (!q) return;
+    const nm = p.ch.name || (t_('p') + (p.slot + 1));
+    ctx.font = f(13, 700); const w = ctx.measureText(nm).width + 14;
+    const col = view.teamCols ? view.teamCols[p.team] : ['#e8584f', '#5b8ee6', '#7cc35a', '#f2a65a'][p.slot % 4];
+    rr(ctx, q.x - w / 2, q.y - 18, w, 18, 9, col); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(nm, q.x, q.y - 9);
+    if (view.roleIcon) { const ic = view.roleIcon(p); if (ic) { ctx.font = '16px sans-serif'; ctx.fillText(ic, q.x + w / 2 + 10, q.y - 9); } }
+    if (view.me && view.me.includes(p.slot)) Art.tri(ctx, [q.x - 5, q.y + 2, q.x + 5, q.y + 2, q.x, q.y + 7], col);
+    if (p.stun > 0) for (let i = 0; i < 3; i++) star(ctx, q.x + Math.cos(view.t * 6 + i * 2.1) * 16, q.y + 16 + Math.sin(view.t * 6 + i * 2.1) * 4, 4, '#ffe27a');
+  }
+  function kitchen3(ctx, W, players, view, vi, hudOn) {
+    const K = Kitchen.kdef(W.kid), t0 = view.t;
+    for (const k in W.st) {
+      const s = W.st[k], x = k % 26 + 0.5, y = Math.floor(k / 26) + 0.5, it = s.item, c = W.grid[Math.floor(k / 26)][k % 26];
+      const at = (h, fn) => { const q = G3.project(x, h, y, vi); if (q) fn(q); };
+      if (it && (it.t === 'pot' || it.t === 'pan' || it.t === 'tin') && it.c.length) {
+        if (it.st === 'cooking') at(1.55, q => Art.bar(ctx, q.x, q.y, 40, it.p, '#ffb84a'));
+        else if (it.st === 'done' && it.b > 0.25) at(1.6, q => { Art.bar(ctx, q.x, q.y, 40, it.b, '#e8584f'); if (Math.sin(t0 * 14) > 0) otxt(ctx, '!', q.x, q.y - 16, 20, '#ff6a5a'); });
+        else if (it.st === 'done') at(1.6, q => otxt(ctx, '✓', q.x, q.y, 18, '#a8ff9a'));
+      }
+      if (it && it.t === 'ing' && it.ch > 0 && it.ch < 1) at(1.3, q => Art.bar(ctx, q.x, q.y, 40, it.ch, '#7cc35a'));
+      if (c === 'W' && s.n > 0) at(1.35, q => { if (s.p > 0) Art.bar(ctx, q.x, q.y, 40, s.p, '#8ed1fc'); Art.badge(ctx, q.x + 22, q.y - 12, s.n); });
+      if ((c === 'P' || c === 'R') && s.n > 1) at(1.25, q => Art.badge(ctx, q.x + 18, q.y - 6, s.n));
+      if (it && it.t === 'dplates' && it.n > 1) at(1.2, q => Art.badge(ctx, q.x + 18, q.y - 6, it.n));
+      if (s.jam > 0) at(1.5, q => otxt(ctx, '🕸️', q.x, q.y, 22, '#fff'));
+    }
+    players.forEach(p => { if (p.held && p.held.t === 'dplates' && p.held.n > 1) { const q = G3.project(p.x, 1.0, p.y, vi); if (q) Art.badge(ctx, q.x + 16, q.y, p.held.n); } });
+    players.forEach(p => nameTag(ctx, p, view, vi));
+    FX.draw3(ctx, vi, W.team);
+    if (W.gust && (W.gust.on || W.gust.warn) && hudOn !== false) {
+      ctx.save(); ctx.globalAlpha = W.gust.on ? 0.7 : 0.3 + 0.3 * Math.sin(t0 * 10); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      for (let i = 0; i < 30; i++) { const sx = (((i * 97 + t0 * 500 * (W.gust.dx || 0.001)) % VW) + VW) % VW, sy = 100 + (((i * 53 + t0 * 500 * (W.gust.dy || 0.001)) % (VH - 100)) + VH - 100) % (VH - 100);
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - (W.gust.dx || 0) * 34, sy - (W.gust.dy || 0) * 34); ctx.stroke(); }
+      ctx.restore();
+      if (W.gust.warn) { const a = Math.atan2(W.gust.dy, W.gust.dx); ctx.save(); ctx.translate(VW / 2, VH / 2 + 40); ctx.rotate(a); ctx.globalAlpha = 0.5 + 0.3 * Math.sin(t0 * 12); Art.tri(ctx, [60, 0, -20, -40, -20, 40], 'rgba(255,255,255,.8)'); ctx.restore(); }
+    }
+    if (hudOn !== false) hud(ctx, W, K, view);
+  }
+  function explore3(ctx, E, players, view) {
+    const A = Explore.adef(E.aid), t = view.t;
+    A.npcs.forEach((n, i) => {
+      const q = G3.project(n.at[0] + 0.5, 1.95, n.at[1] + 0.5); if (!q) return; const S = E.npcs[i], by = q.y + Math.sin(t * 3 + i) * 3;
+      if (S.st === 'idle') { const ok = E.trial == null || n.type === 'riddle'; el(ctx, q.x, by, 13, 13, ok ? '#ffd27a' : '#cfc6d8', '#8a5a20', 2); txt(ctx, n.type === 'riddle' ? '?' : '!', q.x, by + 1, 17, '#6a3a10', 'center', 700); }
+      else if (S.st === 'active') { el(ctx, q.x, by, 13, 13, '#8ed1fc', '#2a5a8a', 2); txt(ctx, '…', q.x, by, 16, '#1a3a5a', 'center', 700); }
+      else { el(ctx, q.x, by, 11, 11, '#a8e8a0', '#3a8a3a', 2); txt(ctx, '✓', q.x, by + 1, 14, '#2a6a2a', 'center', 700); }
+      const nd = Math.min(...players.map(p => Math.hypot(p.x - n.at[0] - 0.5, p.y - n.at[1] - 0.5)));
+      if (nd < 3) { const nm = tr(n.n); ctx.font = f(14, 700); const w = ctx.measureText(nm).width + 16; rr(ctx, q.x - w / 2, by - 40, w, 20, 10, 'rgba(60,40,70,.85)'); txt(ctx, nm, q.x, by - 30, 14, '#fff', 'center', 700); }
+      if (n.type === 'chase' && S.st !== 'done' && E.trial !== i && S.cx != null) { const c = G3.project(S.cx, 1.1, S.cy); if (c) txt(ctx, '?', c.x, c.y, 18, '#fff', 'center', 700); }
+    });
+    A.plates.forEach((pl, i) => { const on = E.plates[i] > 0 && !E.gate; if (!on) return; const q = G3.project(pl[0] + 0.5, 0.6, pl[1] + 0.5); if (q) Art.bar(ctx, q.x, q.y, 40, E.plates[i] / (players.length === 1 ? 7 : 0.35), '#ffd27a'); });
+    players.forEach(p => nameTag(ctx, p, view, 0));
+    FX.draw3(ctx, 0);
+    exploreHud(ctx, E, A, players, view);
+  }
+  function map3(ctx, M, prog, view) {
+    const t0 = view.t;
+    otxt(ctx, t('worldMap'), VW / 2, 40, 34, '#fff6d0');
+    M.nodes.forEach((id, i) => {
+      const [x, z] = Scenes.mapXZ(id), open = M.open.includes(id), isK = id[0] === 'k', K = isK ? Kitchen.kdef(id) : Explore.adef(id);
+      const q = G3.project(x, 2.35, z); if (!q) return;
+      otxt(ctx, tr(K.n), q.x, q.y - 8, 16, open ? '#fff' : '#ddd');
+      if (!open) txt(ctx, '🔒', q.x, q.y + 30, 22, '#fff', 'center');
+      const b = G3.project(x, 0, z + 1.2); if (!b) return;
+      if (isK && open) { const st = (prog.stars && prog.stars[id]) || 0; for (let s = 0; s < 3; s++) star(ctx, b.x - 20 + s * 20, b.y, 8, s < st ? '#ffd23a' : 'rgba(255,255,255,.8)', '#a8862a'); }
+      if (!isK && open && prog.areas && prog.areas[id] && prog.areas[id].done) otxt(ctx, '✓', b.x + 26, q.y + 26, 22, '#7fe07f');
+    });
+    mapInfo(ctx, M, prog, view);
+  }
+  function mapInfo(ctx, M, prog, view) {
+    const t0 = view.t, id = M.nodes[M.sel], isK = id[0] === 'k', K = isK ? Kitchen.kdef(id) : Explore.adef(id), open = M.open.includes(id);
+    panel(ctx, 40, VH - 150, VW - 80, 136);
+    txt(ctx, (isK ? '🍲 ' + t('kitchen') : '🌿 ' + t('area')) + ' · ' + tr(K.n), 64, VH - 122, 24, '#4a3450', 'left', 700);
+    txt(ctx, tr(K.d), 64, VH - 88, 17, '#6a5070', 'left', 500);
+    if (!open) txt(ctx, M.why || t('lockedNode'), 64, VH - 56, 17, '#b0506a', 'left', 700);
+    else if (isK) { txt(ctx, '💡 ' + tr(K.tip), 64, VH - 56, 16, '#6a5070', 'left', 600); K.recipes.forEach((r, i) => Art.drawPlate(ctx, RECIPES[r].c, VW - 340 + i * 72, VH - 92, 22, t0)); }
+    else { txt(ctx, '✨ ' + t('gift', { i: tr(ING[K.gift].n) }), 64, VH - 56, 16, '#6a5070', 'left', 600); Art.drawIng(ctx, K.gift, false, 64 + ctx.measureText('✨ ' + t('gift', { i: tr(ING[K.gift].n) })).width + 22, VH - 56, 12, t0); A_trials(ctx, K, prog, VW - 360, VH - 70, t0); }
+    txt(ctx, view.host ? t('mapHelp') : t('mapHelpClient'), VW - 64, VH - 30, 14, '#a890b0', 'right', 600);
+  }
+
+  return { kitchen, explore, worldMap, results, FX, T, VW, VH, otxt, txt, panel, wrap, f, kitchen3, explore3, map3, pchar, nameTag, hud };
 })();

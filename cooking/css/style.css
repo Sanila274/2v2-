@@ -144,3 +144,34 @@ body.touch #coach { max-width: calc(100vw - 2 * min(34vh, 170px) - 80px); font-s
   .how-body ul { font-size: 14px; line-height: 1.35; } .hp-ic { font-size: 26px; } .hp-head h3 { font-size: 19px; }
   .flow span { font-size: 24px; } .flow { padding: 4px; } .ctl { font-size: 14px; } .ctl td { padding: 4px 8px; } .how-tabs .tab { font-size: 13px; padding: 4px 10px; } .tut-nav { margin-top: 8px; }
 }
+
+/* ---------- 3D ---------- */
+#stage > canvas { grid-area: 1 / 1; }
+#game3d { display: none; border-radius: 10px; box-shadow: 0 10px 50px rgba(0,0,0,.5); }
+body.g3 #game3d { display: block; }
+body.g3 #game { background: transparent; box-shadow: none; position: relative; }
+body.g3 #title { background: transparent; }
+body.g3 #titleArt { display: none; }
+
+/* ---------- Secret Spoiler ---------- */
+.tb.sab { background: rgba(176,112,255,.75); border-color: #7a3ab0; }
+#spIntro { position: absolute; inset: 0; z-index: 25; display: none; place-items: center; pointer-events: none; }
+#spIntro.show { display: grid; animation: pop .3s ease-out; }
+.sp-card { background: rgba(255,250,242,.96); border: 4px solid var(--line); border-radius: 24px; padding: 18px 26px; max-width: min(560px, 90vw); text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,.4); }
+.sp-card.evil { background: rgba(50,20,60,.96); border-color: #c070ff; color: #f6e6ff; }
+.sp-card.evil h2 { color: #e8b8ff; }
+.sp-card p { margin: 8px 0; font-size: 17px; } .sp-card .warn { color: #b0506a; font-weight: 700; } .sp-card .goal { font-weight: 700; color: #d08a10; }
+.sp-card small { font-weight: 700; color: var(--soft); }
+#spVote .card { text-align: center; max-height: calc(100vh - 32px); overflow-y: auto; }
+#spVote .sum { font-weight: 700; color: var(--soft); margin: 4px 0 12px; }
+.sp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 8px 0 14px; }
+.sp-p { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px; background: #fff; border: 3px solid var(--line); border-radius: 18px; font-family: var(--font); }
+.sp-p img { width: 110px; height: 116px; object-fit: contain; }
+.sp-p span { font-size: 14px; color: var(--soft); font-weight: 600; }
+.sp-p i { position: absolute; top: 6px; right: 8px; font-style: normal; font-size: 13px; font-weight: 700; color: #3a8a3a; }
+.sp-p i.pts { font-size: 22px; color: #d08a10; }
+.sp-p.sel { background: #ffe9f4; border-color: #c0508a; }
+.sp-p.evil { background: #f0e0ff; border-color: #8a3ac0; }
+.sp-p.win { background: #fff4d6; border-color: var(--gold2); }
+button.sp-p[disabled] { opacity: .75; cursor: default; transform: none; }
+@media (max-height: 500px) { .sp-p img { width: 70px; height: 74px; } .sp-grid { grid-template-columns: repeat(4, 1fr); gap: 6px; } #spVote h2 { font-size: 20px; } .sp-card p { font-size: 14px; } }

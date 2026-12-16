@@ -78,7 +78,7 @@ const Explore = (() => {
     if (A.exit[0] === x && A.exit[1] === y) return true;
     return false;
   };
-  function spawn(E, players) { const A = adef(E.aid); players.forEach((p, i) => { const s = A.spawn[i % A.spawn.length]; p.x = s[0] + 0.5 + (i >= 2 ? 1 : 0); p.y = s[1] + 0.5; p.vx = p.vy = 0; p.held = null; p.dlg = null; p.fx = 1; p.fy = 0; }); }
+  function spawn(E, players) { const A = adef(E.aid); players.forEach((p, i) => { const s = A.spawn[i % A.spawn.length]; const dx = i >= 2 ? [1, -1, 2].find(d => !solidAt(E, s[0] + d, s[1])) || 0 : 0; p.x = s[0] + 0.5 + dx; p.y = s[1] + 0.5; p.vx = p.vy = 0; p.held = null; p.dlg = null; p.fx = 1; p.fy = 0; }); }
 
   /* ---------- dialog ----------
      dlg = {k:'npc'|'chest'|'exit', n:index, ph:'hi'|'q'|'ok'|'bad'|'busy'|'done'|'ask'|'info', i:line, q:riddle#, sel} */
