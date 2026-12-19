@@ -154,9 +154,10 @@ const Explore = (() => {
       if (p.dlg) {
         const d = p.dlg; const choices = d.ph === 'q' ? 3 : (d.ph === 'ask' || (d.k === 'exit')) ? 2 : 0;
         if (choices) { if (p.eu) d.sel = (d.sel + choices - 1) % choices; if (p.ed) d.sel = (d.sel + 1) % choices; }
+        if (p.pick) { if (choices && p.pick <= choices) { d.sel = p.pick - 1; p.eg = 1; } else if (!choices) p.eg = 1; }
         if (p.eg || p.ea) advance(E, p, players);
       } else if (p.eg || p.ea) talk(E, p, players);
-      p.eg = p.ea = p.eu = p.ed = 0;
+      p.eg = p.ea = p.eu = p.ed = 0; p.pick = 0;
       Sim.steer(p, dt, 5.2, 14);
       Sim.move(p, p.vx * dt, p.vy * dt, (x, y) => solidAt(E, x, y));
     }

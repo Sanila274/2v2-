@@ -1,7 +1,7 @@
 /* Moonpot Kitchens — drawing the kitchen, explore areas, world map, HUD and effects. */
 'use strict';
 const Render = (() => {
-  const T = 48, VW = 1280, VH = 720;
+  const T = 48, VH = 720; let VW = 1280; // VW grows on wide (phone) screens so the game fills them
   const { el, rr, star, shade } = Art;
   const FONT = '"Fredoka", "ZCOOL KuaiLe", "PingFang SC", "Microsoft YaHei", sans-serif';
   const f = (sz, w) => `${w || 600} ${sz}px ${FONT}`;
@@ -180,11 +180,12 @@ const Render = (() => {
     });
     // timer & score
     const tm = Math.ceil(W.time), mm = Math.floor(tm / 60), ss = String(tm % 60).padStart(2, '0');
-    panel(ctx, VW - 200, 8, 188, 84);
-    txt(ctx, '⏱ ' + mm + ':' + ss, VW - 186, 32, 24, W.time < 30 && Math.sin(t0 * 8) > 0 ? '#e8584f' : '#4a3450', 'left', 700);
-    txt(ctx, '★ ' + W.score, VW - 186, 66, 24, '#d08a10', 'left', 700);
-    if (view.other != null) { txt(ctx, (view.otherName || '') + ' ' + view.other, VW - 24, 66, 16, '#8a6a8f', 'right', 700); }
-    if (view.teamLabel) txt(ctx, view.teamLabel, VW - 24, 32, 15, view.teamColor || '#8a6a8f', 'right', 700);
+    const RX = VW - (view.hudR || 0); // leaves room for the phone pause button
+    panel(ctx, RX - 200, 8, 188, 84);
+    txt(ctx, '⏱ ' + mm + ':' + ss, RX - 186, 32, 24, W.time < 30 && Math.sin(t0 * 8) > 0 ? '#e8584f' : '#4a3450', 'left', 700);
+    txt(ctx, '★ ' + W.score, RX - 186, 66, 24, '#d08a10', 'left', 700);
+    if (view.other != null) { txt(ctx, (view.otherName || '') + ' ' + view.other, RX - 24, 66, 16, '#8a6a8f', 'right', 700); }
+    if (view.teamLabel) txt(ctx, view.teamLabel, RX - 24, 32, 15, view.teamColor || '#8a6a8f', 'right', 700);
   }
 
   /* ================= EXPLORE ================= */
@@ -326,13 +327,15 @@ const Render = (() => {
     }
     // dialogs for local players
     const mine = players.filter(p => view.me.includes(p.slot) && p.dlg);
-    mine.forEach((p, k) => dialog(ctx, E, A, p, k, mine.length));
+    dlgHits.length = 0; mine.forEach((p, k) => dialog(ctx, E, A, p, k, mine.length, view));
     if (!mine.length) { const near = players.some(p => view.me.includes(p.slot) && A.npcs.some(n => Math.hypot(p.x - n.at[0] - 0.5, p.y - n.at[1] - 0.5) < 1.7));
-      if (near) { panel(ctx, VW / 2 - 70, VH - 54, 140, 40, 'rgba(60,40,70,.85)', '#fff'); txt(ctx, '💬 ' + (view.local2 ? 'F / K' : t('talk')), VW / 2, VH - 34, 17, '#fff', 'center', 700); } }
+      if (near && !view.touch) { panel(ctx, VW / 2 - 70, VH - 54, 140, 40, 'rgba(60,40,70,.85)', '#fff'); txt(ctx, '💬 ' + (view.local2 ? 'F / K' : t('talk')), VW / 2, VH - 34, 17, '#fff', 'center', 700); } }
   }
-  function dialog(ctx, E, A, p, k, n) {
-    const d = p.dlg, H = 170, Y = n > 1 && k === 0 ? 96 : VH - H - 14;
+  const dlgHits = []; // where the dialog boxes and their answers were drawn, for tapping
+  function dialog(ctx, E, A, p, k, n, view) {
+    const d = p.dlg, H = 170, Y = n > 1 && k === 0 || view.touch ? 92 : VH - H - 14;
     panel(ctx, 40, Y, VW - 80, H, 'rgba(255,250,242,.97)', '#8a6a8f');
+    const hit = { slot: p.slot, box: [40, Y, VW - 80, H], ch: [] }; dlgHits.push(hit);
     let name = '', text = '', choices = null, look = null;
     if (d.k === 'exit') { text = tr(SECRET_DLG.exit); choices = [t('yes'), t('no')]; }
     else if (d.k === 'chest') { const all = [...HATS, ...FACES, ...BACKS]; const it = all.find(x => x.id === d.got); text = tr(SECRET_DLG.chest) + (it ? tr(it.n) : '') + ' ✨'; }
@@ -348,9 +351,9 @@ const Render = (() => {
     if (name) txt(ctx, name, tx, Y + 26, 19, '#8a4a8f', 'left', 700);
     ctx.font = f(20, 500); const lines = wrap(ctx, text, VW - 80 - tx - (choices ? 300 : 40));
     lines.slice(0, 4).forEach((l, i) => txt(ctx, l, tx, Y + (name ? 58 : 40) + i * 28, 20, '#3a2a40', 'left', 500));
-    if (choices) choices.forEach((c, i) => { const cy = Y + 30 + i * 40, sel = d.sel === i, cx = VW - 340;
+    if (choices) choices.forEach((c, i) => { const cy = Y + 30 + i * 40, sel = d.sel === i, cx = VW - 340; hit.ch.push([cx, cy - 18, 280, 38]);
       rr(ctx, cx, cy - 16, 270, 34, 10, sel ? '#ffd27a' : '#f2ecf6', sel ? '#c08020' : '#c9b8d8', 2); txt(ctx, (sel ? '▶ ' : '   ') + c, cx + 14, cy + 1, 18, '#3a2a40', 'left', sel ? 700 : 500); });
-    txt(ctx, choices ? '↑ ↓  ·  Space' : 'Space ▸', VW - 60, Y + H - 18, 13, '#a890b0', 'right', 600);
+    txt(ctx, view.touch ? (choices ? t('tapAnswer') : t('tapNext')) : choices ? '↑ ↓  ·  Space' : 'Space ▸', VW - 60, Y + H - 18, 13, '#a890b0', 'right', 600);
   }
 
   /* ================= WORLD MAP ================= */
@@ -361,7 +364,7 @@ const Render = (() => {
     [['#b8de9a', 560, 0.004, 60], ['#a6d488', 620, 0.006, 40], ['#94c878', 680, 0.005, 30]].forEach(([c, base, fq, amp], i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(0, VH); for (let x = 0; x <= VW; x += 20) ctx.lineTo(x, base - Math.sin(x * fq + i * 2) * amp - 120); ctx.lineTo(VW, VH); ctx.fill(); });
     for (let i = 0; i < 6; i++) { const x = ((i * 260 + t0 * 10) % (VW + 200)) - 100; el(ctx, x, 70 + (i % 3) * 30, 50, 16, 'rgba(255,255,255,.8)'); el(ctx, x + 26, 60 + (i % 3) * 30, 30, 14, 'rgba(255,255,255,.8)'); }
     // themed landmarks
-    otxt(ctx, t('worldMap'), VW / 2, 40, 34, '#fff6d0');
+    if (!view.touch) otxt(ctx, t('worldMap'), VW / 2, 40, 34, '#fff6d0');
     const nodes = M.nodes;
     // path
     ctx.setLineDash([10, 10]); ctx.lineDashOffset = -t0 * 20; ctx.strokeStyle = '#a8865a'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath();
@@ -387,13 +390,14 @@ const Render = (() => {
     players.forEach((p, i) => Art.drawChar(ctx, p.ch, sx - 56 - i * 30, sy + 30 + Math.sin(t0 * 4 + i) * 3, 40, { t: t0 + i, fy: 1, moving: true }));
     // info panel
     const id = nodes[M.sel], isK = id[0] === 'k', K = isK ? Kitchen.kdef(id) : Explore.adef(id), open = M.open.includes(id);
-    panel(ctx, 40, VH - 150, VW - 80, 136);
-    txt(ctx, (isK ? '🍲 ' + t('kitchen') : '🌿 ' + t('area')) + ' · ' + tr(K.n), 64, VH - 122, 24, '#4a3450', 'left', 700);
-    txt(ctx, tr(K.d), 64, VH - 88, 17, '#6a5070', 'left', 500);
-    if (!open) txt(ctx, M.why || t('lockedNode'), 64, VH - 56, 17, '#b0506a', 'left', 700);
-    else if (isK) { txt(ctx, '💡 ' + tr(K.tip), 64, VH - 56, 16, '#6a5070', 'left', 600); K.recipes.forEach((r, i) => Art.drawPlate(ctx, RECIPES[r].c, VW - 340 + i * 72, VH - 92, 22, t0)); }
-    else { txt(ctx, '✨ ' + t('gift', { i: tr(ING[K.gift].n) }), 64, VH - 56, 16, '#6a5070', 'left', 600); Art.drawIng(ctx, K.gift, false, 64 + ctx.measureText('✨ ' + t('gift', { i: tr(ING[K.gift].n) })).width + 22, VH - 56, 12, t0); A_trials(ctx, K, prog, VW - 360, VH - 70, t0); }
-    txt(ctx, view.host ? t('mapHelp') : t('mapHelpClient'), VW - 64, VH - 30, 14, '#a890b0', 'right', 600);
+    const top = !!view.touch, R = VW - (top ? (view.hudR || 0) : 0), Y = top ? 150 + 8 : VH; // Y = bottom edge of the panel
+    panel(ctx, 40, Y - 150, R - 80, 136);
+    txt(ctx, (isK ? '🍲 ' + t('kitchen') : '🌿 ' + t('area')) + ' · ' + tr(K.n), 64, Y - 122, 24, '#4a3450', 'left', 700);
+    txt(ctx, tr(K.d), 64, Y - 88, 17, '#6a5070', 'left', 500);
+    if (!open) txt(ctx, M.why || t('lockedNode'), 64, Y - 56, 17, '#b0506a', 'left', 700);
+    else if (isK) { txt(ctx, '💡 ' + tr(K.tip), 64, Y - 56, 16, '#6a5070', 'left', 600); K.recipes.forEach((r, i) => Art.drawPlate(ctx, RECIPES[r].c, R - 340 + i * 72, Y - 92, 22, t0)); }
+    else { txt(ctx, '✨ ' + t('gift', { i: tr(ING[K.gift].n) }), 64, Y - 56, 16, '#6a5070', 'left', 600); Art.drawIng(ctx, K.gift, false, 64 + ctx.measureText('✨ ' + t('gift', { i: tr(ING[K.gift].n) })).width + 22, Y - 56, 12, t0); A_trials(ctx, K, prog, R - 360, Y - 70, t0); }
+    txt(ctx, top && view.host ? t('mapHelpTouch') : view.host ? t('mapHelp') : t('mapHelpClient'), R - 64, Y - 30, 14, '#a890b0', 'right', 600);
   }
   function A_trials(ctx, A, prog, x, y, t0) { const P = (prog.areas && prog.areas[A.id]) || {}; A.npcs.forEach((n, i) => { const look = Object.assign({ apron: 'none', hat: 'none', face: 'none', back: 'none', eyes: 'dot' }, n.look); pchar(ctx, look, x + i * 70, y + 24, 52, { t: t0 + i, fy: 1, still: 1 }); if (P[n.id]) txt(ctx, '✓', x + i * 70 + 20, y - 30, 20, '#3a8a3a', 'center', 700); }); }
 
@@ -494,7 +498,7 @@ const Render = (() => {
   }
   function map3(ctx, M, prog, view) {
     const t0 = view.t;
-    otxt(ctx, t('worldMap'), VW / 2, 40, 34, '#fff6d0');
+    if (!view.touch) otxt(ctx, t('worldMap'), VW / 2, 40, 34, '#fff6d0');
     M.nodes.forEach((id, i) => {
       const [x, z] = Scenes.mapXZ(id), open = M.open.includes(id), isK = id[0] === 'k', K = isK ? Kitchen.kdef(id) : Explore.adef(id);
       const q = G3.project(x, 2.35, z); if (!q) return;
@@ -508,14 +512,15 @@ const Render = (() => {
   }
   function mapInfo(ctx, M, prog, view) {
     const t0 = view.t, id = M.nodes[M.sel], isK = id[0] === 'k', K = isK ? Kitchen.kdef(id) : Explore.adef(id), open = M.open.includes(id);
-    panel(ctx, 40, VH - 150, VW - 80, 136);
-    txt(ctx, (isK ? '🍲 ' + t('kitchen') : '🌿 ' + t('area')) + ' · ' + tr(K.n), 64, VH - 122, 24, '#4a3450', 'left', 700);
-    txt(ctx, tr(K.d), 64, VH - 88, 17, '#6a5070', 'left', 500);
-    if (!open) txt(ctx, M.why || t('lockedNode'), 64, VH - 56, 17, '#b0506a', 'left', 700);
-    else if (isK) { txt(ctx, '💡 ' + tr(K.tip), 64, VH - 56, 16, '#6a5070', 'left', 600); K.recipes.forEach((r, i) => Art.drawPlate(ctx, RECIPES[r].c, VW - 340 + i * 72, VH - 92, 22, t0)); }
-    else { txt(ctx, '✨ ' + t('gift', { i: tr(ING[K.gift].n) }), 64, VH - 56, 16, '#6a5070', 'left', 600); Art.drawIng(ctx, K.gift, false, 64 + ctx.measureText('✨ ' + t('gift', { i: tr(ING[K.gift].n) })).width + 22, VH - 56, 12, t0); A_trials(ctx, K, prog, VW - 360, VH - 70, t0); }
-    txt(ctx, view.host ? t('mapHelp') : t('mapHelpClient'), VW - 64, VH - 30, 14, '#a890b0', 'right', 600);
+    const top = !!view.touch, R = VW - (top ? (view.hudR || 0) : 0), Y = top ? 150 + 8 : VH; // Y = bottom edge of the panel
+    panel(ctx, 40, Y - 150, R - 80, 136);
+    txt(ctx, (isK ? '🍲 ' + t('kitchen') : '🌿 ' + t('area')) + ' · ' + tr(K.n), 64, Y - 122, 24, '#4a3450', 'left', 700);
+    txt(ctx, tr(K.d), 64, Y - 88, 17, '#6a5070', 'left', 500);
+    if (!open) txt(ctx, M.why || t('lockedNode'), 64, Y - 56, 17, '#b0506a', 'left', 700);
+    else if (isK) { txt(ctx, '💡 ' + tr(K.tip), 64, Y - 56, 16, '#6a5070', 'left', 600); K.recipes.forEach((r, i) => Art.drawPlate(ctx, RECIPES[r].c, R - 340 + i * 72, Y - 92, 22, t0)); }
+    else { txt(ctx, '✨ ' + t('gift', { i: tr(ING[K.gift].n) }), 64, Y - 56, 16, '#6a5070', 'left', 600); Art.drawIng(ctx, K.gift, false, 64 + ctx.measureText('✨ ' + t('gift', { i: tr(ING[K.gift].n) })).width + 22, Y - 56, 12, t0); A_trials(ctx, K, prog, R - 360, Y - 70, t0); }
+    txt(ctx, top && view.host ? t('mapHelpTouch') : view.host ? t('mapHelp') : t('mapHelpClient'), R - 64, Y - 30, 14, '#a890b0', 'right', 600);
   }
 
-  return { kitchen, explore, worldMap, results, FX, T, VW, VH, otxt, txt, panel, wrap, f, kitchen3, explore3, map3, pchar, nameTag, hud };
+  return { kitchen, explore, worldMap, results, FX, T, dlgHits, get VW() { return VW; }, setVW: w => { VW = w; }, VH, otxt, txt, panel, wrap, f, kitchen3, explore3, map3, pchar, nameTag, hud };
 })();
