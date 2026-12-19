@@ -3,7 +3,7 @@
 (() => {
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const canvas = $('#game'), ctx = canvas.getContext('2d');
-  const VW = 1280, VH = 720;
+  let VW = 1280; const VH = 720; // the view is 720 tall; on wide screens (phones) it gets wider instead of leaving black bars
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
   const ALL = /[?&]all\b/.test(location.search);
 
@@ -20,7 +20,7 @@
     Object.assign({}, DEFAULT_CHAR, { species: 'bunny', body: '#f5f0ea', acc: '#f7b6c8', apron: '#5b8ee6', hat: 'bow', eyes: 'happy' }, store.get('moonpot-char2', {}))];
 
   /* ---------------- screens ---------------- */
-  function show(id) { $$('.screen').forEach(s => s.classList.toggle('show', s.id === id)); App.screen = id; document.body.classList.toggle('ingame', !id); }
+  function show(id) { $$('.screen').forEach(s => s.classList.toggle('show', s.id === id)); App.screen = id; document.body.classList.toggle('ingame', !id); document.body.dataset.screen = id || ''; }
   function applyLang() {
     $$('[data-t]').forEach(e => e.textContent = t(e.dataset.t));
     $$('[data-ph]').forEach(e => e.placeholder = t(e.dataset.ph));
@@ -333,7 +333,9 @@
   function applyInput(p, k) {
     if (!k) return; const o = p.inp;
     if (k.g && !o.g) p.eg = 1; if (k.a && !o.a) p.ea = 1; if (k.s && !o.s) p.es = 1; if (k.u && !o.u) p.eu = 1; if (k.d && !o.d) p.ed = 1; if (k.l && !o.l) p.el = 1; if (k.r && !o.r) p.er = 1;
-    p.inp = { u: k.u | 0, d: k.d | 0, l: k.l | 0, r: k.r | 0, g: k.g | 0, a: k.a | 0, s: k.s | 0 };
+    const cl = v => Math.max(-1, Math.min(1, +v || 0));
+    p.inp = { u: k.u | 0, d: k.d | 0, l: k.l | 0, r: k.r | 0, g: k.g | 0, a: k.a | 0, s: k.s | 0, jx: cl(k.jx), jy: cl(k.jy) };
+    if (k.pk > 0 && k.pk < 10) p.pick = k.pk | 0; // tapped a dialog answer
   }
   let lastSent = '';
   // gamepads (standard layout): stick or d-pad move, A grab, X/B use, Y trick, Start pause
@@ -344,13 +346,16 @@
     const st = b(9); if (st && !padStart[gp.index] && App.scene) togglePause(); padStart[gp.index] = st;
     return { u: ay < -0.45 || b(12), d: ay > 0.45 || b(13), l: ax < -0.45 || b(14), r: ax > 0.45 || b(15), g: b(0), a: b(1) || b(2), s: b(3) };
   }
+  const touchJ = { x: 0, y: 0, pk: 0 }; // phone joystick (any direction) and a tapped dialog answer
+  const withTouch = k => { if (touchJ.x || touchJ.y) { k.jx = Math.round(touchJ.x * 100) / 100; k.jy = Math.round(touchJ.y * 100) / 100; } if (touchJ.pk) k.pk = touchJ.pk; return k; };
   const orKeys = (a, b) => { if (!b) return a; const o = {}; for (const k of ['u', 'd', 'l', 'r', 'g', 'a', 's']) o[k] = (a[k] || b[k]) ? 1 : 0; return o; };
   function pollInput() {
     const gps = pads();
     if (App.net === 'local') { const [p1, p2] = App.players; if (p1) applyInput(p1, readMap(MAP_P1)); if (p2) applyInput(p2, readMap(MAP_P2)); gps.forEach((gp, k) => { const p = App.players[2 + k]; if (p) applyInput(p, readPad(gp)); }); }
-    else if (App.net === 'client') { const k = orKeys(readMap(MAP_SINGLE), gps[0] && readPad(gps[0])); const s = JSON.stringify(k); if (s !== lastSent || performance.now() - C.lastIn > 500) { Net.send({ t: 'in', k }); lastSent = s; C.lastIn = performance.now(); } C.localKeys = k; }
-    else { const p = App.players[0]; if (p) applyInput(p, orKeys(readMap(MAP_SINGLE), gps[0] && readPad(gps[0]))); }
-    tapped.clear();
+    else if (App.net === 'client') { const k = withTouch(orKeys(readMap(MAP_SINGLE), gps[0] && readPad(gps[0]))); const s = JSON.stringify(k); if (s !== lastSent || performance.now() - C.lastIn > 500) { Net.send({ t: 'in', k }); lastSent = s; C.lastIn = performance.now(); } C.localKeys = k; }
+    else { const p = App.players[0]; if (p) applyInput(p, withTouch(orKeys(readMap(MAP_SINGLE), gps[0] && readPad(gps[0])))); }
+    if (App.net === 'local' && App.players[0]) { const p = App.players[0]; p.inp.jx = touchJ.x; p.inp.jy = touchJ.y; if (touchJ.pk) p.pick = touchJ.pk; }
+    tapped.clear(); touchJ.pk = 0;
   }
   window.addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
@@ -367,7 +372,7 @@
   const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
   // PC mode = keyboard, Mobile mode = on-screen joystick + action buttons. Auto-detected, switchable on the title screen.
   let device = store.get('moonpot-device', isTouch ? 'mobile' : 'pc');
-  function applyDevice() { document.body.classList.toggle('touch', device === 'mobile'); $('#btnDevice').textContent = device === 'mobile' ? t('mobileMode') : t('pcMode'); }
+  function applyDevice() { document.body.classList.toggle('touch', device === 'mobile'); if (App.resize) App.resize(); $('#btnDevice').textContent = device === 'mobile' ? t('mobileMode') : t('pcMode'); }
   $('#btnDevice').onclick = () => { device = device === 'mobile' ? 'pc' : 'mobile'; store.set('moonpot-device', device); applyDevice(); Sfx.play('ui'); };
   App.applyDevice = applyDevice; applyDevice();
   Tut.init({
@@ -384,20 +389,28 @@
   const tcodes = () => App.net === 'local' ? { u: 'KeyW', d: 'KeyS', l: 'KeyA', r: 'KeyD', g: 'KeyF', a: 'KeyG', s: 'KeyC' } : { u: 'ArrowUp', d: 'ArrowDown', l: 'ArrowLeft', r: 'ArrowRight', g: 'Space', a: 'KeyX', s: 'KeyC' };
   const press = c => { if (!keys.has(c)) tapped.add(c); keys.add(c); }, release = c => keys.delete(c);
   (() => {
-    const stick = $('#stick'), knob = $('#knob'); let pid = null, dirs = [];
+    // the joystick appears wherever your thumb lands on the left side of the screen
+    const zone = $('#stickZone'), stick = $('#stick'), knob = $('#knob'); let pid = null, dirs = [], cx = 0, cy = 0;
     const setDirs = nd => { const C = tcodes(); dirs.filter(d => !nd.includes(d)).forEach(d => release(C[d])); nd.filter(d => !dirs.includes(d)).forEach(d => press(C[d])); dirs = nd; };
     const move = e => {
-      const r = stick.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2;
+      const R = stick.offsetWidth / 2;
       let dx = e.clientX - cx, dy = e.clientY - cy; const m = Math.hypot(dx, dy); if (m > R) { dx = dx / m * R; dy = dy / m * R; }
       knob.style.transform = `translate(${dx}px, ${dy}px)`;
-      const nd = []; if (m > R * 0.28) { const a = Math.atan2(dy, dx), s8 = Math.round(a / (Math.PI / 4)); // 8 directions
+      const k = Math.min(1, m / R); touchJ.x = m > 0 ? dx / Math.max(m, 1e-6) * k : 0; touchJ.y = m > 0 ? dy / Math.max(m, 1e-6) * k : 0;
+      const nd = []; if (m > R * 0.3) { const a = Math.atan2(dy, dx), s8 = Math.round(a / (Math.PI / 4)); // 8 directions for menus and the map
         if ([-1, 0, 1].includes(s8)) nd.push('r'); if ([3, 4, -4, -3].includes(s8)) nd.push('l'); if ([1, 2, 3].includes(s8)) nd.push('d'); if ([-1, -2, -3].includes(s8)) nd.push('u'); }
       setDirs(nd);
     };
-    stick.addEventListener('pointerdown', e => { pid = e.pointerId; stick.setPointerCapture(pid); Sfx.ensure(); move(e); e.preventDefault(); });
-    stick.addEventListener('pointermove', e => { if (e.pointerId === pid) move(e); });
-    const end = e => { if (e.pointerId !== pid) return; pid = null; knob.style.transform = ''; setDirs([]); };
-    stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
+    zone.addEventListener('pointerdown', e => {
+      if (pid != null) return; pid = e.pointerId; zone.setPointerCapture(pid); Sfx.ensure();
+      const R = stick.offsetWidth / 2, zr = zone.getBoundingClientRect();
+      cx = Math.max(zr.left + R + 4, Math.min(zr.right - R, e.clientX)); cy = Math.max(zr.top + R, Math.min(zr.bottom - R - 4, e.clientY));
+      stick.style.left = (cx - zr.left - R) + 'px'; stick.style.top = (cy - zr.top - R) + 'px'; stick.style.bottom = 'auto'; stick.classList.add('live');
+      move(e); e.preventDefault();
+    });
+    zone.addEventListener('pointermove', e => { if (e.pointerId === pid) move(e); });
+    const end = e => { if (e.pointerId !== pid) return; pid = null; knob.style.transform = ''; touchJ.x = touchJ.y = 0; setDirs([]); stick.classList.remove('live'); stick.style.left = stick.style.top = stick.style.bottom = ''; };
+    zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
     $$('#tbtns .tb').forEach(b => {
       const k = () => tcodes()[b.dataset.act];
       b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); Sfx.ensure(); press(k()); b.classList.add('on'); e.preventDefault(); });
@@ -411,6 +424,16 @@
 
   /* ---------- context actions: buttons only appear when there is something to do ---------- */
   const ingName = id => tr(ING[id].n);
+  // the stations my chefs would use right now (they glow), only when there is something to do there
+  function stationTargets(W) {
+    if (App.countdown > 0) return [];
+    const isSt = (x, y) => { const c = Kitchen.ch(W, x, y); return c !== ' ' && c !== 'x' && !'.~=ivT1234'.includes(c); };
+    return App.players.filter(p => App.me.includes(p.slot) && (p.world || 0) === W.team).map(p => {
+      const tg = Sim.target(p, isSt); if (!tg) return null; const o = kitchenActions(W, p); if (!o.g && !o.a && !o.s) return null;
+      const K = Kitchen.kdef(W.kid), c = Kitchen.ch(W, tg[0], tg[1]);
+      return [tg[0], tg[1], K.crates[c] ? 1.12 : c === 'O' ? 1.32 : 0.83];
+    }).filter(Boolean);
+  }
   function kitchenActions(W, p) {
     const out = { g: null, a: null, gi: '✋', ai: '🔪' };
     const isSt = (x, y) => { const c = Kitchen.ch(W, x, y); return c !== ' ' && c !== 'x' && !'.~=ivT1234'.includes(c); };
@@ -463,21 +486,31 @@
     else if (App.scene === 'explore' && me && App.E) o = exploreActions(App.E, me);
     const key = JSON.stringify(o) + Lang.cur; if (key === lastCtx) return; lastCtx = key;
     { const b = $('.tb.sab'), on = !!o.s; if (on) b.querySelector('small').textContent = o.s; b.classList.toggle('hide', !on); if (!on && b.classList.contains('on')) { release(tcodes().s); b.classList.remove('on'); } }
-    [['g', '.tb.grab'], ['a', '.tb.use']].forEach(([k, sel]) => {
+    // the buttons stay in the same place: bright with a label when there is something to do, faded when not
+    const work = App.scene === 'kitchen' || App.scene === 'explore';
+    [['g', '.tb.grab', '✋', t('bGrab')], ['a', '.tb.use', '🔪', t('bUse')]].forEach(([k, sel, ic, nm]) => {
       const b = $(sel); const on = !!o[k];
-      if (on) { b.querySelector('span').textContent = o[k + 'i']; b.querySelector('small').textContent = o[k]; }
-      b.classList.toggle('hide', !on);
-      if (!on && b.classList.contains('on')) { release(tcodes()[k]); b.classList.remove('on'); }
+      b.querySelector('span').textContent = on ? o[k + 'i'] : ic; b.querySelector('small').textContent = on ? o[k] : nm;
+      b.classList.toggle('idle', !on);
+      b.classList.toggle('hide', !on && !(work && (k === 'g' || App.scene === 'kitchen')));
+      if (!on && !work && b.classList.contains('on')) { release(tcodes()[k]); b.classList.remove('on'); }
     });
   }
   App.updateTouchButtons = updateTouchButtons;
 
   /* ---------- tap / click places on the world map, tap to continue on results ---------- */
   canvas.addEventListener('pointerdown', e => {
-    if (!App.scene || App.net === 'client' || App.paused) return;
+    if (!App.scene || App.paused) return;
     const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * VW, y = (e.clientY - r.top) / r.height * VH;
+    if (App.scene === 'explore') { // tap a dialog answer, or the box to read on
+      const inR = ([bx, by, bw, bh]) => x >= bx && x <= bx + bw && y >= by && y <= by + bh;
+      for (const h of Render.dlgHits) { if (!App.me.includes(h.slot) || !inR(h.box)) continue; const i = h.ch.findIndex(inR); touchJ.pk = i >= 0 ? i + 1 : h.ch.length ? 0 : 9; if (touchJ.pk) Sfx.ensure(); return; }
+      return;
+    }
+    if (App.net === 'client') return;
     if (App.scene === 'map' && App.M) {
-      const i = App.M.nodes.findIndex(id => Math.hypot(MAP_POS[id][0] - x, MAP_POS[id][1] - y) < 48);
+      const at = id => { if (!G3.ok) return MAP_POS[id]; const [mx, mz] = Scenes.mapXZ(id), q = G3.project(mx, 0.6, mz); return q ? [q.x, q.y] : [-999, -999]; };
+      let i = -1, bd = 64; App.M.nodes.forEach((id, k) => { const [px, py] = at(id), d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; i = k; } });
       if (i < 0) return;
       if (i === App.M.sel) enterNode(App.M.nodes[i]); else { App.M.sel = i; App.M.why = whyLocked(App.M.nodes[i]); Sfx.play('ui'); }
     } else if (App.scene === 'results') gotoMap();
@@ -624,19 +657,24 @@
   /* ================= RENDER LOOP ================= */
   const view = { t: 0, me: [0], cam: null };
   function resize() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const sw = window.innerWidth, sh = window.innerHeight; const s = Math.min(sw / VW, sh / VH);
-    canvas.style.width = Math.floor(VW * s) + 'px'; canvas.style.height = Math.floor(VH * s) + 'px';
+    const sw = window.innerWidth, sh = window.innerHeight;
+    VW = Math.round(Math.max(1280, Math.min(1720, VH * sw / sh))); Render.setVW(VW); G3.setVW(VW);
+    const dpr = Math.min(G3.low ? 1.5 : 2, window.devicePixelRatio || 1);
+    const s = Math.min(sw / VW, sh / VH), cw = Math.floor(VW * s), chh = Math.floor(VH * s);
+    canvas.style.width = cw + 'px'; canvas.style.height = chh + 'px';
     canvas.width = Math.floor(VW * s * dpr); canvas.height = Math.floor(VH * s * dpr);
     view.scale = s * dpr;
-    G3.resize(Math.floor(VW * s), Math.floor(VH * s), dpr);
+    view.btnsW = Math.max(0, 100 - (sw - cw) / 2) / s; // the phone pause / full screen buttons sit in the top right corner
+    G3.resize(cw, chh, dpr);
+    // where the game sits on screen, so the phone buttons can line up with it
+    const st = $('#stage').style; st.setProperty('--gl', ((sw - cw) / 2) + 'px'); st.setProperty('--gt', ((sh - chh) / 2) + 'px'); st.setProperty('--gs', s);
   }
-  window.addEventListener('resize', resize); resize();
+  window.addEventListener('resize', resize); App.resize = resize; resize();
 
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; view.t += dt;
-    if (App.screen === 'title') { if (G3.ok) drawTitle3(dt); else drawTitle(view.t); }
+    if (App.screen === 'title') { if (G3.ok) { drawTitle3(dt); G3.tick(dt); } else drawTitle(view.t); }
     if (App.screen === 'creator') drawCreator(view.t);
     if (App.scene) {
       pollInput();
@@ -647,6 +685,7 @@
       }
       if (App.net === 'client') clientSmooth(dt);
       Render.FX.update(dt);
+      if (G3.ok) G3.tick(dt);
       draw(dt);
       updateTouchButtons();
       const mine = App.players.filter(p => App.me.includes(p.slot));
@@ -677,7 +716,7 @@
       const myP = App.players.find(p => App.me.includes(p.slot));
       const split = App.game === 'versus' && App.net === 'local' && App.worlds.length > 1;
       const shown = split ? App.worlds.map((W, i) => i) : [App.game === 'versus' && myP ? (myP.world || 0) : 0];
-      const views = shown.map((wi, k) => { const S = S3.list[wi], W = App.worlds[wi]; Scenes.updateKitchen(S, W, App.players.filter(p => (p.world || 0) === W.team), t, dt); return { scene: S.scene, camera: S.camera, rect: split ? [k * VW / 2, VH / 4, VW / 2, VH / 2] : null }; });
+      const views = shown.map((wi, k) => { const S = S3.list[wi], W = App.worlds[wi]; S.targets = stationTargets(W); Scenes.updateKitchen(S, W, App.players.filter(p => (p.world || 0) === W.team), t, dt); return { scene: S.scene, camera: S.camera, rect: split ? [k * VW / 2, VH / 4, VW / 2, VH / 2] : null }; });
       G3.render(views);
       shown.forEach((wi, k) => { const W = App.worlds[wi], O = App.worlds[1 - wi], ps = App.players.filter(p => (p.world || 0) === W.team);
         const v = Object.assign({}, view, App.game === 'versus' && O ? { other: split ? null : O.score, otherName: (W.team ? t_('teamA') : t_('teamB')) + ' ★', teamLabel: W.team ? t_('teamB') : t_('teamA'), teamColor: view.teamCols[W.team] } : {});
@@ -710,7 +749,7 @@
   function draw(dt) {
     if (G3.ok) {
       ctx.setTransform(view.scale, 0, 0, view.scale, 0, 0); ctx.clearRect(0, 0, VW, VH);
-      view.me = App.me; view.host = App.net !== 'client'; view.local2 = App.net === 'local';
+      view.me = App.me; view.host = App.net !== 'client'; view.local2 = App.net === 'local'; view.touch = device === 'mobile'; view.hudR = view.touch ? view.btnsW || 0 : 0;
       view.teamCols = App.game === 'versus' ? ['#e8843a', '#6a6ae6'] : null;
       view.roleIcon = App.game === 'spoiler' ? Spoiler.roleIcon : null; view.dt = dt;
       draw3(dt);
@@ -720,7 +759,7 @@
     }
     ctx.setTransform(view.scale, 0, 0, view.scale, 0, 0);
     ctx.clearRect(0, 0, VW, VH);
-    view.me = App.me; view.host = App.net !== 'client'; view.local2 = App.net === 'local';
+    view.me = App.me; view.host = App.net !== 'client'; view.local2 = App.net === 'local'; view.touch = device === 'mobile'; view.hudR = view.touch ? view.btnsW || 0 : 0;
     view.teamCols = App.game === 'versus' ? ['#e8843a', '#6a6ae6'] : null;
     if (App.scene === 'map' && App.M) Render.worldMap(ctx, App.M, prog, App.players, view);
     else if (App.scene === 'kitchen' && App.worlds.length) {

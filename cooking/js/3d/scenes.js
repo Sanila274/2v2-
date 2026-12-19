@@ -46,17 +46,22 @@ const Scenes = (() => {
     for (const [slot, e] of S.pl) if (!seen.has(slot)) { S.root.remove(e.g); S.pl.delete(slot); }
   }
   // little particles (steam, smoke, spray, sparks)
+  // meshes are reused from a pool so puffs of steam don't create garbage every frame
   function particles(S) {
-    S.parts = []; S.partG = group(S.root);
+    S.parts = []; S.partG = group(S.root); const pool = { basic: [], glow: [] }, cap = G3.low ? 70 : 160;
     S.puff = (x, y, z, o) => {
-      if (S.parts.length > 160) return;
-      const m = mesh(sphere(0.06), o.col || '#ffffff', x, y, z, { shadow: false, kind: o.glow ? 'glow' : 'basic', extra: { transparent: true, opacity: o.a || 0.7, depthWrite: false } });
-      m.material = m.material.clone(); m.userData = { vx: o.vx || 0, vy: o.vy != null ? o.vy : 0.6, vz: o.vz || 0, life: o.life || 1.2, age: 0, a: o.a || 0.7, grow: o.grow != null ? o.grow : 1.5, s: o.s || 1 };
-      m.scale.setScalar(m.userData.s); S.partG.add(m); S.parts.push(m);
+      if (S.parts.length > cap) return;
+      const kind = o.glow ? 'glow' : 'basic';
+      let m = pool[kind].pop();
+      if (!m) { m = mesh(sphere(0.06), '#ffffff', 0, 0, 0, { shadow: false, kind, extra: { transparent: true, opacity: 0.7, depthWrite: false } }); m.material = m.material.clone(); m.userData.kind = kind; }
+      m.material.color.set(o.col || '#ffffff'); if (kind === 'glow') m.material.emissive.set(o.col || '#ffffff');
+      m.position.set(x, y, z); m.visible = true;
+      Object.assign(m.userData, { vx: o.vx || 0, vy: o.vy != null ? o.vy : 0.6, vz: o.vz || 0, life: o.life || 1.2, age: 0, a: o.a || 0.7, grow: o.grow != null ? o.grow : 1.5, s: o.s || 1 });
+      m.scale.setScalar(m.userData.s); m.material.opacity = m.userData.a; S.partG.add(m); S.parts.push(m);
     };
     S.stepParts = dt => {
       for (let i = S.parts.length - 1; i >= 0; i--) { const m = S.parts[i], u = m.userData; u.age += dt;
-        if (u.age >= u.life) { S.partG.remove(m); m.material.dispose(); S.parts.splice(i, 1); continue; }
+        if (u.age >= u.life) { S.partG.remove(m); pool[u.kind].push(m); S.parts[i] = S.parts[S.parts.length - 1]; S.parts.pop(); continue; }
         m.position.x += u.vx * dt; m.position.y += u.vy * dt; m.position.z += u.vz * dt; const k = u.age / u.life;
         m.scale.setScalar(u.s * (1 + k * u.grow)); m.material.opacity = u.a * (1 - k); }
     };
@@ -88,6 +93,7 @@ const Scenes = (() => {
     else if (K.theme === 'sky') { for (let i = 0; i < 22; i++) { const c = group(root, (i * 5.7) % (W.w + 10) - 5, -1.6 - (i % 3) * 0.5, (i * 3.1) % (W.h + 10) - 5); [0, 0.5, -0.5].forEach((dx, k) => c.add(mesh(sphere(0.7 - k * 0.15), '#ffffff', dx, 0, k * 0.2, { shadow: false }))); (S.clouds = S.clouds || []).push(c); } }
     else root.add(mesh(new THREE.PlaneGeometry(60, 40), shade(th.bg, -0.25), W.w / 2, -0.05, W.h / 2, { rx: -Math.PI / 2, shadow: false }));
     // tiles
+    const statics = [];
     const facing = (x, y) => { const f = [[0, 1], [0, -1], [1, 0], [-1, 0]].find(([dx, dy]) => FLOOR.includes((W.grid[y + dy] || '')[x + dx] || '#')); return f ? Math.atan2(f[0], f[1]) : 0; };
     for (let y = 0; y < W.h; y++) for (let x = 0; x < W.w; x++) {
       const c = W.grid[y][x], X = x + 0.5, Z = y + 0.5;
@@ -95,11 +101,11 @@ const Scenes = (() => {
       if (c === '~' || c === '=') { const b = group(root, X, 0, Z); for (let i = 0; i < 4; i++) b.add(mesh(box(0.22, 0.1, 0.95), i % 2 ? '#b88a5a' : '#a87a4a', -0.36 + i * 0.24, -0.05, 0, { receive: true })); b.userData = { grp: c }; S.bridges.push(b); continue; }
       if (c === 'v') { const v = group(root, X, 0.01, Z); v.add(mesh(cyl(0.42, 0.42, 0.02, 18), '#2a1410', 0, 0, 0, { shadow: false })); const core = mesh(cyl(0.28, 0.28, 0.03, 18), '#5a2016', 0, 0.01, 0, { shadow: false }); core.material = core.material.clone(); v.add(core); v.userData = { idx: y * 26 + x, core }; S.vents.push(v); continue; }
       if (c === 'T') { const g = group(root, X, 0.02, Z); g.add(mesh(torus(0.36, 0.05), '#9fffe0', 0, 0.02, 0, { rx: Math.PI / 2, kind: 'glow' })); g.add(mesh(cyl(0.3, 0.3, 0.01, 20), '#8cffd2', 0, 0, 0, { kind: 'glow', extra: { transparent: true, opacity: 0.5 }, shadow: false })); S.teles.push(g); continue; }
-      if (c === 'x') { const w = mesh(box(1, 1.3, 1), th.wall, X, 0.65, Z, { receive: true }); root.add(w); if (K.theme === 'grove') root.add(mesh(sphere(0.5), '#2f5a3a', X, 1.35, Z, { sy: 0.6 })); continue; }
+      if (c === 'x') { const w = mesh(box(1, 1.3, 1), th.wall, X, 0.65, Z, { receive: true }); root.add(w); statics.push(w); if (K.theme === 'grove') { const b = mesh(sphere(0.5), '#2f5a3a', X, 1.35, Z, { sy: 0.6 }); root.add(b); statics.push(b); } continue; }
       // counter
       const top = mat(th.top), side = mat(th.front);
-      const ctr = new THREE.Mesh(box(1, 0.8, 1), [side, side, top, side, side, side]); ctr.position.set(X, 0.4, Z); ctr.castShadow = true; ctr.receiveShadow = true; root.add(ctr);
-      const d = group(root, X, 0.8, Z); d.rotation.y = facing(x, y);
+      const ctr = new THREE.Mesh(box(1, 0.8, 1), [side, side, top, side, side, side]); ctr.position.set(X, 0.4, Z); ctr.castShadow = true; ctr.receiveShadow = true; root.add(ctr); statics.push(ctr);
+      const d = group(root, X, 0.8, Z); d.rotation.y = facing(x, y); statics.push(d);
       const crate = K.crates[c];
       const st = { decor: d, hold: group(root, X, 0.8, Z), c, key: '' };
       if (crate) { d.add(mesh(box(0.84, 0.3, 0.84), '#c08a52', 0, 0.15, 0)); d.add(mesh(box(0.86, 0.05, 0.05), '#94683e', 0, 0.2, 0.4)); d.add(mesh(box(0.05, 0.05, 0.86), '#94683e', 0.4, 0.2, 0));
@@ -113,11 +119,14 @@ const Scenes = (() => {
         case 'R': d.add(mesh(box(0.8, 0.06, 0.8), '#d8c8b0', 0, 0.03, 0)); st.stack = group(root, X, 0.86, Z); break;
         case 'D': { d.add(mesh(box(0.9, 0.04, 0.9), '#7a5232', 0, 0.02, 0)); const glow = mesh(box(0.8, 0.02, 0.8), '#ffd87a', 0, 0.05, 0, { kind: 'glow', extra: { emissiveIntensity: 0.6 } }); glow.material = glow.material.clone(); d.add(glow); st.glow = glow;
           d.add(mesh(box(0.08, 0.9, 0.08), '#e0a030', -0.42, 0.45, -0.42)); d.add(mesh(box(0.08, 0.9, 0.08), '#e0a030', 0.42, 0.45, -0.42)); d.add(mesh(box(0.92, 0.12, 0.1), '#e0a030', 0, 0.9, -0.42));
-          const s = mesh(new THREE.OctahedronGeometry(0.12), '#fff6c0', 0, 0.62, -0.42, { kind: 'glow' }); d.add(s); st.star = s; break; }
+          const s = mesh(new THREE.OctahedronGeometry(0.12), '#fff6c0', 0, 0.62, -0.42, { kind: 'glow' }); d.add(s); s.userData.dyn = 1; st.star = s; break; }
         case 'B': d.add(mesh(cyl(0.3, 0.26, 0.42, 16), '#6b7a8a', 0, 0.21, 0)); d.add(mesh(cyl(0.31, 0.31, 0.04, 16), '#3a4450', 0, 0.44, 0)); st.hold.position.y = 1.3; break;
       }
       S.st[y * 26 + x] = st;
     }
+    G3.bake(statics, root);
+    // the outline on the station your chef will use
+    S.hl = []; for (let i = 0; i < 4; i++) { const h = group(root); [[0, -0.47, 1], [0, 0.47, 1], [-0.47, 0, 0], [0.47, 0, 0]].forEach(([a, b, hz]) => { const m = mesh(box(hz ? 0.98 : 0.06, 0.05, hz ? 0.06 : 0.98), '#fff3a0', a, 0, b, { kind: 'glow', shadow: false }); m.userData.dyn = 1; h.add(m); }); h.visible = false; S.hl.push(h); }
     // dark kitchens: little lamps for each chef
     if (dark) { S.pLights = []; for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(0xffe0b0, 0, 6.5, 1.4); scene.add(l); S.pLights.push(l); }
       S.glows = []; for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(0xffa860, 0, 4, 1.6); scene.add(l); S.glows.push(l); } }
@@ -191,6 +200,7 @@ const Scenes = (() => {
     }
     if (S.glows) for (; gi < S.glows.length; gi++) S.glows[gi].intensity = 0;
     syncPlayers(S, players, t, { dt });
+    S.hl.forEach((h, i) => { const tg = S.targets && S.targets[i]; h.visible = !!tg; if (tg) { h.position.set(tg[0] + 0.5, tg[2] || 0.83, tg[1] + 0.5); h.scale.setScalar(1 + Math.sin(t * 6) * 0.025); } });
     followCam(S, W, players, dt);
     if (S.pLights) S.pLights.forEach((l, i) => { const p = players[i]; l.intensity = p ? 7 : 0; if (p) l.position.set(p.x, 1.5, p.y); });
     // spray
@@ -213,7 +223,7 @@ const Scenes = (() => {
     const scene = new THREE.Scene(); scene.background = new THREE.Color(th.sky); scene.fog = new THREE.Fog(th.sky, 18, 42);
     const root = group(scene);
     const S = { kind: 'explore', scene, root, pl: new Map(), npcs: [], A };
-    const L = lights(scene, Object.assign({ shadow: 2048 }, th.light)); S.sun = L.sun;
+    const L = lights(scene, Object.assign({ shadow: G3.low ? 1024 : 2048 }, th.light)); S.sun = L.sun;
     const walk = c => '.,f*=sk'.includes(c);
     // ground texture
     const tex = canvasTex(A.w * 32, A.h * 32, (c) => {

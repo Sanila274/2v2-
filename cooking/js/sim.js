@@ -28,9 +28,12 @@ const Sim = (() => {
     }
   }
   function steer(p, dt, speed, accel) {
-    let ix = (p.inp.r ? 1 : 0) - (p.inp.l ? 1 : 0), iy = (p.inp.d ? 1 : 0) - (p.inp.u ? 1 : 0);
-    if (p.stun > 0 || p.dlg) { ix = 0; iy = 0; }
-    const m = Math.hypot(ix, iy); if (m) { ix /= m; iy /= m; p.fx = ix; p.fy = iy; }
+    let ix = (p.inp.r ? 1 : 0) - (p.inp.l ? 1 : 0), iy = (p.inp.d ? 1 : 0) - (p.inp.u ? 1 : 0), m = Math.hypot(ix, iy);
+    // phone joystick: any direction, gentle push = slower walk
+    const jx = +p.inp.jx || 0, jy = +p.inp.jy || 0, jm = Math.hypot(jx, jy);
+    if (jm > 0.15) { const sp = Math.min(1, 0.45 + jm * 0.9); ix = jx / jm * sp; iy = jy / jm * sp; m = 1; }
+    if (p.stun > 0 || p.dlg) { ix = 0; iy = 0; m = 0; }
+    if (m) { const n = Math.hypot(ix, iy); if (jm <= 0.15) { ix /= n; iy /= n; } p.fx = ix / n; p.fy = iy / n; }
     const k = Math.min(1, accel * dt);
     p.vx += (ix * speed - p.vx) * k; p.vy += (iy * speed - p.vy) * k;
     p.mv = Math.hypot(p.vx, p.vy) > 0.4 ? 1 : 0;
@@ -42,14 +45,25 @@ const Sim = (() => {
       if (d > 0 && d < 0.62) { const push = (0.62 - d) / 2; a.x -= dx / d * push; a.y -= dy / d * push; b.x += dx / d * push; b.y += dy / d * push; }
     }
   }
-  // facing target tile (prefers the tile straight ahead)
+  // the station a player is working at: the tile straight ahead if it counts, otherwise the
+  // nearest one within arm's reach that is roughly in front, so you don't have to line up exactly
   function target(p, ok) {
-    const cand = [];
-    const ax = Math.abs(p.fx) >= Math.abs(p.fy);
-    cand.push([Math.floor(p.x + p.fx * 0.8), Math.floor(p.y + p.fy * 0.8)]);
-    if (ax) cand.push([Math.floor(p.x + Math.sign(p.fx) * 0.8), Math.floor(p.y)]); else cand.push([Math.floor(p.x), Math.floor(p.y + Math.sign(p.fy) * 0.8)]);
-    for (const [x, y] of cand) if (ok(x, y)) return [x, y];
-    return null;
+    const fx = p.fx, fy = p.fy;
+    const ax = Math.floor(p.x + fx * 0.8), ay = Math.floor(p.y + fy * 0.8);
+    if (ok(ax, ay)) return [ax, ay];
+    let best = null, bs = 1e9;
+    const x0 = Math.floor(p.x), y0 = Math.floor(p.y);
+    for (let y = y0 - 1; y <= y0 + 1; y++) for (let x = x0 - 1; x <= x0 + 1; x++) {
+      if (x === x0 && y === y0) continue;
+      // closest point of the tile to the player
+      const cx = Math.max(x, Math.min(p.x, x + 1)), cy = Math.max(y, Math.min(p.y, y + 1));
+      const d = Math.hypot(cx - p.x, cy - p.y); if (d > 0.62) continue;
+      const tx = x + 0.5 - p.x, ty = y + 0.5 - p.y, tl = Math.hypot(tx, ty) || 1, dot = (tx * fx + ty * fy) / tl;
+      if (dot < 0.2) continue; // behind or beside you
+      if (!ok(x, y)) continue;
+      const sc = d - dot * 0.8; if (sc < bs) { bs = sc; best = [x, y]; }
+    }
+    return best;
   }
   // seeded rng
   function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; }; }
