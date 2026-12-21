@@ -209,6 +209,7 @@ const Models = (() => {
     if (P.armL) {
       let lx = mv ? Math.sin(ph) * 0.5 : 0, rx = -lx, lz = 0, rz = 0;
       if (st.held) { lx = rx = -1.25; lz = -0.25; rz = 0.25; }
+      if (st.reach > 0) { const r = Math.sin(st.reach * Math.PI); lx = lx + (-1.5 - lx) * r; rx = rx + (-1.5 - rx) * r; }
       if (st.act === 'chop') { rx = -1.6 + Math.sin(t * 22) * 0.7; lx = -0.9; }
       else if (st.act === 'wash') { lx = -1.1 + Math.sin(t * 16) * 0.35; rx = -1.1 - Math.sin(t * 16) * 0.35; }
       else if (st.act === 'spray') { lx = rx = -1.35 + Math.sin(t * 40) * 0.05; }
@@ -290,14 +291,15 @@ const Models = (() => {
       if (cmp.startsWith('pot:')) { m = new G3.T.Group(); m.add(mesh(cyl(0.1, 0.07, 0.07, 14), '#f4e8d8', 0, 0.04, 0)); m.add(mesh(cyl(0.09, 0.09, 0.01, 14), mix(cmp.slice(4).split(',')), 0, 0.075, 0)); }
       else if (cmp.startsWith('pan:')) { const id = cmp.slice(4); m = ing(id, true); m.traverse(o => { if (o.isMesh) o.material = G3.mat(shade((ING[id] || {}).col || '#ccc', -0.2)); }); }
       else if (cmp.startsWith('tin:')) { const ids = cmp.slice(4).split(','), top = ids.find(c => c !== 'flour') || 'berry'; m = new G3.T.Group(); m.add(mesh(cyl(0.12, 0.12, 0.06, 3), '#e2a85e', 0, 0.04, 0)); m.add(mesh(cyl(0.1, 0.1, 0.015, 3), (ING[top] || {}).col || '#d23f6b', 0, 0.075, 0)); }
-      else { const chopped = cmp.endsWith('~c'); m = ing(cmp.replace('~c', ''), chopped); m.scale.setScalar(chopped ? 0.8 : 0.7); }
+      else { const chopped = cmp.endsWith('~c'); m = ing(cmp.replace('~c', ''), chopped); m.scale.setScalar(chopped ? 1.05 : 0.95); }
       m.position.set(x, 0.03, z); g.add(m);
     });
     return g;
   }
   function item(it) {
     if (!it) return null;
-    if (it.t === 'ing') { const g = ing(it.id, ING[it.id] && ING[it.id].chop && it.ch >= 1); return g; }
+    // ingredients are drawn larger than life so they read on a phone screen
+    if (it.t === 'ing') { const g = new G3.T.Group(), m = ing(it.id, ING[it.id] && ING[it.id].chop && it.ch >= 1); m.scale.setScalar(1.55); g.add(m); return g; }
     if (it.t === 'pot' || it.t === 'pan' || it.t === 'tin') return vessel(it);
     if (it.t === 'plate') return plate(it.c);
     if (it.t === 'dplates') { const g = new G3.T.Group(); for (let i = 0; i < Math.min(it.n, 5); i++) { const p = plate([], true); p.position.y = i * 0.045; g.add(p); } return g; }

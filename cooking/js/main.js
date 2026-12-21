@@ -20,7 +20,7 @@
     Object.assign({}, DEFAULT_CHAR, { species: 'bunny', body: '#f5f0ea', acc: '#f7b6c8', apron: '#5b8ee6', hat: 'bow', eyes: 'happy' }, store.get('moonpot-char2', {}))];
 
   /* ---------------- screens ---------------- */
-  function show(id) { $$('.screen').forEach(s => s.classList.toggle('show', s.id === id)); App.screen = id; document.body.classList.toggle('ingame', !id); document.body.dataset.screen = id || ''; }
+  function show(id) { $$('.screen').forEach(s => s.classList.toggle('show', s.id === id)); App.screen = id; document.body.classList.toggle('ingame', !id); document.body.dataset.screen = id || ''; if (App.unzoom) App.unzoom(); }
   function applyLang() {
     $$('[data-t]').forEach(e => e.textContent = t(e.dataset.t));
     $$('[data-ph]').forEach(e => e.placeholder = t(e.dataset.ph));
@@ -258,6 +258,11 @@
     const prev = PATH[i - 1];
     return id[0] === 'k' ? t('needArea', { a: tr(Explore.adef(prev).n) }) : t('needStar', { k: tr(Kitchen.kdef(prev).n) });
   }
+  // the first open place that isn't finished yet (a flag marks it on the map)
+  function nextPlace() {
+    if (!App.M) return null;
+    return App.M.nodes.find(n => App.M.open.includes(n) && (n[0] === 'k' ? !(prog.stars[n] >= 1) : !(prog.areas[n] && prog.areas[n].done))) || null;
+  }
   function gotoMap() {
     const nodes = App.game !== 'coop' ? KITCHENS.map(k => k.id) : PATH;
     const open = openNodes();
@@ -269,7 +274,7 @@
     setScene('map');
   }
   function setScene(sc, extra) {
-    App.scene = sc; App.paused = false; $('#pause').classList.remove('show'); show(null); Render.FX.list = [];
+    App.scene = sc; document.body.dataset.scene = sc; App.paused = false; $('#pause').classList.remove('show'); show(null); Render.FX.list = [];
     view.cam = null;
     if (App.net === 'host') Net.broadcast(Object.assign({ t: 'scene', sc, game: App.game, roster: App.roster }, extra || {}));
     Spoiler.render();
@@ -387,6 +392,8 @@
     setScene: sc => setScene(sc), gotoMap: () => gotoMap(), sfx: n => Sfx.play(n), banner: s => banner(s),
   });
   const tcodes = () => App.net === 'local' ? { u: 'KeyW', d: 'KeyS', l: 'KeyA', r: 'KeyD', g: 'KeyF', a: 'KeyG', s: 'KeyC' } : { u: 'ArrowUp', d: 'ArrowDown', l: 'ArrowLeft', r: 'ArrowRight', g: 'Space', a: 'KeyX', s: 'KeyC' };
+  // a tiny tap of vibration on phones that support it
+  const buzz = ms => { if (device === 'mobile' && store.get('moonpot-buzz', true) && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} };
   const press = c => { if (!keys.has(c)) tapped.add(c); keys.add(c); }, release = c => keys.delete(c);
   (() => {
     // the joystick appears wherever your thumb lands on the left side of the screen
@@ -413,13 +420,34 @@
     zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
     $$('#tbtns .tb').forEach(b => {
       const k = () => tcodes()[b.dataset.act];
-      b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); Sfx.ensure(); press(k()); b.classList.add('on'); e.preventDefault(); });
+      b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); Sfx.ensure(); press(k()); b.classList.add('on'); buzz(10); e.preventDefault(); });
       const up = () => { release(k()); b.classList.remove('on'); };
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
     });
     $('#tPause').addEventListener('click', () => { if (App.scene) togglePause(); });
     $('#tFull').addEventListener('click', () => { const d = document.documentElement; try { if (document.fullscreenElement) document.exitFullscreen(); else (d.requestFullscreen || d.webkitRequestFullscreen).call(d); screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} });
     document.addEventListener('contextmenu', e => { if (e.target.closest('#touch')) e.preventDefault(); });
+  })();
+
+  /* ---------- never let the page zoom while playing ----------
+     Holding the stick with one thumb and tapping Grab with the other looks like a pinch or a double tap to the browser,
+     which zoomed the page in with no way back. Block those gestures, and if the page is zoomed anyway, snap it back. */
+  (() => {
+    const ingame = () => document.body.classList.contains('ingame');
+    const block = e => { if (ingame() || e.target.closest && e.target.closest('#touch')) e.preventDefault(); };
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(n => document.addEventListener(n, block, { passive: false }));
+    document.addEventListener('touchmove', e => { if (e.touches.length > 1 || ingame()) e.preventDefault(); }, { passive: false });
+    let lastEnd = 0; // double-tap zoom
+    document.addEventListener('touchend', e => { const now = e.timeStamp; if (now - lastEnd < 350 && (ingame() || e.target.closest('#touch'))) e.preventDefault(); lastEnd = now; }, { passive: false });
+    document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+    const vp = document.querySelector('meta[name=viewport]'), base = vp.content;
+    const unzoom = () => {
+      const V = window.visualViewport; if (!V || Math.abs(V.scale - 1) < 0.01) return;
+      vp.content = base.replace('maximum-scale=1', 'maximum-scale=1.01'); requestAnimationFrame(() => { vp.content = base; window.scrollTo(0, 0); });
+    };
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (ingame()) setTimeout(unzoom, 60); });
+    window.addEventListener('orientationchange', () => setTimeout(() => { unzoom(); if (App.resize) App.resize(); }, 250));
+    App.unzoom = unzoom;
   })();
 
   /* ---------- context actions: buttons only appear when there is something to do ---------- */
@@ -480,7 +508,7 @@
     let o = { g: null, a: null, gi: '✋', ai: '🔪' };
     const me = App.players.find(p => App.me.includes(p.slot));
     const host = App.net !== 'client';
-    if (App.scene === 'map') { if (host && App.M) { const open = App.M.open.includes(App.M.nodes[App.M.sel]); o.g = open ? t('aEnter') : null; o.gi = '🚪'; } }
+    if (App.scene === 'map') { /* places are tapped directly on the map */ }
     else if (App.scene === 'results') { if (host) { o.g = t('aCont'); o.gi = '▶'; } }
     else if (App.scene === 'kitchen' && me && App.worlds.length && !(App.countdown > 0)) o = kitchenActions(App.worlds[me.world || 0], me);
     else if (App.scene === 'explore' && me && App.E) o = exploreActions(App.E, me);
@@ -507,14 +535,44 @@
       for (const h of Render.dlgHits) { if (!App.me.includes(h.slot) || !inR(h.box)) continue; const i = h.ch.findIndex(inR); touchJ.pk = i >= 0 ? i + 1 : h.ch.length ? 0 : 9; if (touchJ.pk) Sfx.ensure(); return; }
       return;
     }
+    if (App.scene === 'map') { mapDown(e, x, y); return; }
     if (App.net === 'client') return;
-    if (App.scene === 'map' && App.M) {
-      const at = id => { if (!G3.ok) return MAP_POS[id]; const [mx, mz] = Scenes.mapXZ(id), q = G3.project(mx, 0.6, mz); return q ? [q.x, q.y] : [-999, -999]; };
-      let i = -1, bd = 64; App.M.nodes.forEach((id, k) => { const [px, py] = at(id), d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; i = k; } });
-      if (i < 0) return;
-      if (i === App.M.sel) enterNode(App.M.nodes[i]); else { App.M.sel = i; App.M.why = whyLocked(App.M.nodes[i]); Sfx.play('ui'); }
-    } else if (App.scene === 'results') gotoMap();
+    if (App.scene === 'results') gotoMap();
   });
+  /* ---------- world map: tap a place to go there, drag to look around, hover (mouse) to read about it ---------- */
+  const mapDrag = { id: null, x0: 0, last: 0, moved: false };
+  const canvasXY = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * VW, (e.clientY - r.top) / r.height * VH]; };
+  function mapNodeAt(x, y) {
+    if (!App.M) return -1;
+    const near = device === 'mobile', R = near ? 90 : 70;
+    let i = -1, bd = R;
+    App.M.nodes.forEach((id, k) => {
+      const pts = G3.ok ? [[0.7], [2.35]].map(([h]) => { const [mx, mz] = Scenes.mapXZ(id), q = G3.project(mx, h, mz); return q ? [q.x, q.y] : [-999, -999]; }) : [MAP_POS[id]];
+      pts.forEach(([px, py]) => { const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; i = k; } });
+    });
+    return i;
+  }
+  function mapDown(e, x, y) { if (mapDrag.id != null) return; mapDrag.id = e.pointerId; mapDrag.x0 = mapDrag.last = e.clientX; mapDrag.moved = false; try { canvas.setPointerCapture(e.pointerId); } catch (er) {} Sfx.ensure(); }
+  canvas.addEventListener('pointermove', e => {
+    if (App.scene !== 'map' || !App.M) return;
+    const S = S3.map;
+    if (e.pointerId === mapDrag.id) {
+      if (Math.abs(e.clientX - mapDrag.x0) > 12) mapDrag.moved = true;
+      if (mapDrag.moved && S) { const r = canvas.getBoundingClientRect(); S.pan -= (e.clientX - mapDrag.last) / r.width * VW * (S.unitsPerPx || 0.015); S.panT = 2.5; }
+      mapDrag.last = e.clientX; return;
+    }
+    if (e.pointerType === 'mouse' && S) { const [x, y] = canvasXY(e), i = mapNodeAt(x, y); S.hover = i >= 0 ? App.M.nodes[i] : null; canvas.style.cursor = i >= 0 ? 'pointer' : 'grab'; }
+  });
+  const mapUp = e => {
+    if (e.pointerId !== mapDrag.id) return; mapDrag.id = null;
+    if (mapDrag.moved || App.scene !== 'map' || !App.M || App.paused || App.net === 'client') return;
+    const [x, y] = canvasXY(e), i = mapNodeAt(x, y); if (i < 0) return;
+    const id = App.M.nodes[i];
+    App.M.sel = i; App.M.why = whyLocked(id);
+    if (App.M.open.includes(id)) { Sfx.play('ui'); enterNode(id); } else { Sfx.play('wrong'); banner(App.M.why || t('lockedNode')); }
+  };
+  canvas.addEventListener('pointerup', mapUp); canvas.addEventListener('pointercancel', e => { if (e.pointerId === mapDrag.id) mapDrag.id = null; });
+  canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && S3.map) S3.map.hover = null; });
   window.addEventListener('blur', () => keys.clear());
   function togglePause() {
     const on = !$('#pause').classList.contains('show');
@@ -535,7 +593,7 @@
     for (const e of evs) {
       const w = e.w;
       switch (e.type) {
-        case 'serve': Sfx.play('serve'); Render.FX.add({ kind: 'text', text: '+' + e.pts, x: e.x, y: e.y - 0.5, life: 1.4, w, size: 26 }); Render.FX.burst(e.x, e.y, '#ffe27a', 14, w, 'star'); break;
+        case 'serve': Sfx.play('serve'); if (typeof buzz === 'function') buzz(30); Render.FX.add({ kind: 'text', text: '+' + e.pts, x: e.x, y: e.y - 0.5, life: 1.4, w, size: 26 }); Render.FX.burst(e.x, e.y, '#ffe27a', 14, w, 'star'); break;
         case 'wrong': Sfx.play('wrong'); Render.FX.add({ kind: 'text', text: '✗', x: e.x, y: e.y - 0.5, life: 0.8, w, col: '#ff8a8a' }); break;
         case 'pick': Sfx.play('pick'); break; case 'drop': Sfx.play('drop'); break; case 'plop': Sfx.play('plop'); Render.FX.burst(e.x, e.y - 0.3, 'rgba(255,255,255,.8)', 5, w); break;
         case 'chopped': Sfx.play('chopped'); Render.FX.burst(e.x, e.y - 0.3, '#b8f08a', 6, w); break;
@@ -629,7 +687,7 @@
 
   /* ================= CLIENT MIRROR ================= */
   function clientScene(m) {
-    App.scene = m.sc; App.game = m.game; if (m.roster) App.roster = m.roster; show(null); $('#pause').classList.remove('show'); Render.FX.list = []; view.cam = null; Spoiler.render();
+    App.scene = m.sc; document.body.dataset.scene = m.sc; App.game = m.game; if (m.roster) App.roster = m.roster; show(null); $('#pause').classList.remove('show'); Render.FX.list = []; view.cam = null; Spoiler.render();
     if (m.sc === 'kitchen') { App.worlds = Array.from({ length: m.teams }, (_, i) => Kitchen.create(m.kid, i, 2)); }
     if (m.sc === 'explore') { App.E = Explore.create(m.aid, 2, null); }
     C.players = {};
@@ -657,7 +715,8 @@
   /* ================= RENDER LOOP ================= */
   const view = { t: 0, me: [0], cam: null };
   function resize() {
-    const sw = window.innerWidth, sh = window.innerHeight;
+    // the layout size, not window.innerWidth: that one shrinks when a phone browser is zoomed in
+    const de = document.documentElement, sw = de.clientWidth || window.innerWidth, sh = de.clientHeight || window.innerHeight;
     VW = Math.round(Math.max(1280, Math.min(1720, VH * sw / sh))); Render.setVW(VW); G3.setVW(VW);
     const dpr = Math.min(G3.low ? 1.5 : 2, window.devicePixelRatio || 1);
     const s = Math.min(sw / VW, sh / VH), cw = Math.floor(VW * s), chh = Math.floor(VH * s);
@@ -708,15 +767,16 @@
     const t = view.t;
     if (App.scene === 'map' && App.M) {
       if (!S3.map) S3.map = Scenes.worldMap();
-      Scenes.updateMap(S3.map, App.M, App.players, t, dt);
+      Scenes.updateMap(S3.map, App.M, App.players, t, dt, { near: device === 'mobile' || window.innerWidth < 900, vw: VW, next: nextPlace() });
       G3.render([{ scene: S3.map.scene, camera: S3.map.camera }]);
+      view.mapHover = S3.map.hover; view.mapNext = nextPlace();
       Render.map3(ctx, App.M, prog, view);
     } else if (App.scene === 'kitchen' && App.worlds.length) {
       if (S3.kind !== 'kitchen' || S3.obj !== App.worlds[0]) { S3.kind = 'kitchen'; S3.obj = App.worlds[0]; S3.list = App.worlds.map(W => Scenes.kitchen(W)); Render.FX.list = []; }
       const myP = App.players.find(p => App.me.includes(p.slot));
       const split = App.game === 'versus' && App.net === 'local' && App.worlds.length > 1;
       const shown = split ? App.worlds.map((W, i) => i) : [App.game === 'versus' && myP ? (myP.world || 0) : 0];
-      const views = shown.map((wi, k) => { const S = S3.list[wi], W = App.worlds[wi]; S.targets = stationTargets(W); Scenes.updateKitchen(S, W, App.players.filter(p => (p.world || 0) === W.team), t, dt); return { scene: S.scene, camera: S.camera, rect: split ? [k * VW / 2, VH / 4, VW / 2, VH / 2] : null }; });
+      const views = shown.map((wi, k) => { const S = S3.list[wi], W = App.worlds[wi]; S.targets = stationTargets(W); S.near = device === 'mobile' && !split; Scenes.updateKitchen(S, W, App.players.filter(p => (p.world || 0) === W.team), t, dt); return { scene: S.scene, camera: S.camera, rect: split ? [k * VW / 2, VH / 4, VW / 2, VH / 2] : null }; });
       G3.render(views);
       shown.forEach((wi, k) => { const W = App.worlds[wi], O = App.worlds[1 - wi], ps = App.players.filter(p => (p.world || 0) === W.team);
         const v = Object.assign({}, view, App.game === 'versus' && O ? { other: split ? null : O.score, otherName: (W.team ? t_('teamA') : t_('teamB')) + ' ★', teamLabel: W.team ? t_('teamB') : t_('teamA'), teamColor: view.teamCols[W.team] } : {});
