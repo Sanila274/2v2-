@@ -376,7 +376,7 @@ const Art = (() => {
       const a = Math.sin(t * (6 + v.b * 18)) > 0; if (a) { el(ctx, x + r, y - r, 8, 8, '#e8584f', '#fff', 1.5); ctx.fillStyle = '#fff'; ctx.font = 'bold 12px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', x + r, y - r + 1); }
     } else if (v.st === 'done') { el(ctx, x + r, y - r, 7, 7, '#7cc35a', '#fff', 1.5); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + r - 3, y - r); ctx.lineTo(x + r - 0.5, y - r + 2.5); ctx.lineTo(x + r + 3.5, y - r - 2.5); ctx.stroke(); }
   }
-  function bar(ctx, x, y, w, p, col) { rr(ctx, x - w / 2, y - 3, w, 6, 3, 'rgba(40,30,50,.7)'); rr(ctx, x - w / 2 + 1, y - 2, Math.max(0, (w - 2) * Math.min(1, p)), 4, 2, col); }
+  function bar(ctx, x, y, w, p, col) { const h = Math.max(6, Math.round(w / 6.5)); rr(ctx, x - w / 2, y - h / 2, w, h, h / 2, 'rgba(40,30,50,.7)'); rr(ctx, x - w / 2 + 1, y - h / 2 + 1, Math.max(0, (w - 2) * Math.min(1, p)), h - 2, (h - 2) / 2, col); }
   function badge(ctx, x, y, n) { el(ctx, x, y, 8, 8, '#5b4a7a', '#fff', 1.5); ctx.fillStyle = '#fff'; ctx.font = 'bold 10px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n, x, y + 0.5); }
 
   // recipe icon with hint row (ingredients + method)

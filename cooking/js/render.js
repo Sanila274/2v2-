@@ -163,7 +163,9 @@ const Render = (() => {
 
   function hud(ctx, W, K, view) {
     const t0 = view.t;
-    // orders
+    // orders (drawn larger on phones)
+    const Z = view.touch ? 1.45 : 1;
+    ctx.save(); ctx.scale(Z, Z);
     let x = 12;
     W.orders.forEach((o, i) => {
       const R = RECIPES[o.r], w = 60 + R.c.reduce((n, c) => n + (c.includes(':') ? c.split(':')[1].split(',').length : 1), 0) * 26;
@@ -178,14 +180,17 @@ const Render = (() => {
       ctx.restore();
       x += cw + 8;
     });
+    ctx.restore();
     // timer & score
     const tm = Math.ceil(W.time), mm = Math.floor(tm / 60), ss = String(tm % 60).padStart(2, '0');
-    const RX = VW - (view.hudR || 0); // leaves room for the phone pause button
+    ctx.save(); const RX0 = VW - (view.hudR || 0); ctx.translate(RX0, 0); ctx.scale(Z, Z); ctx.translate(-RX0, 0);
+    const RX = RX0; // leaves room for the phone pause button
     panel(ctx, RX - 200, 8, 188, 84);
     txt(ctx, '⏱ ' + mm + ':' + ss, RX - 186, 32, 24, W.time < 30 && Math.sin(t0 * 8) > 0 ? '#e8584f' : '#4a3450', 'left', 700);
     txt(ctx, '★ ' + W.score, RX - 186, 66, 24, '#d08a10', 'left', 700);
     if (view.other != null) { txt(ctx, (view.otherName || '') + ' ' + view.other, RX - 24, 66, 16, '#8a6a8f', 'right', 700); }
     if (view.teamLabel) txt(ctx, view.teamLabel, RX - 24, 32, 15, view.teamColor || '#8a6a8f', 'right', 700);
+    ctx.restore();
   }
 
   /* ================= EXPLORE ================= */
@@ -452,17 +457,26 @@ const Render = (() => {
     if (view.me && view.me.includes(p.slot)) Art.tri(ctx, [q.x - 5, q.y + 2, q.x + 5, q.y + 2, q.x, q.y + 7], col);
     if (p.stun > 0) for (let i = 0; i < 3; i++) star(ctx, q.x + Math.cos(view.t * 6 + i * 2.1) * 16, q.y + 16 + Math.sin(view.t * 6 + i * 2.1) * 4, 4, '#ffe27a');
   }
+  // ingredient icons in a rounded bubble (pots, pans and tins)
+  function contents(ctx, ids, x, y, k, t0) {
+    const n = Math.min(ids.length, 4), r = 11 * k, gap = r * 2.1, w = n * gap + 8 * k, h = r * 2 + 8 * k;
+    rr(ctx, x - w / 2, y - h / 2, w, h, h / 2, 'rgba(255,250,242,.92)', '#8a6a8f', 2);
+    ctx.fillStyle = 'rgba(255,250,242,.92)'; ctx.beginPath(); ctx.moveTo(x - 5 * k, y + h / 2 - 1); ctx.lineTo(x + 5 * k, y + h / 2 - 1); ctx.lineTo(x, y + h / 2 + 6 * k); ctx.fill();
+    for (let i = 0; i < n; i++) Art.drawIng(ctx, ids[i], false, x - (n - 1) * gap / 2 + i * gap, y, r * 0.85, t0);
+  }
   function kitchen3(ctx, W, players, view, vi, hudOn) {
-    const K = Kitchen.kdef(W.kid), t0 = view.t;
+    const K = Kitchen.kdef(W.kid), t0 = view.t, BIG = view.touch ? 1.4 : 1, BW = 40 * BIG;
     for (const k in W.st) {
       const s = W.st[k], x = k % 26 + 0.5, y = Math.floor(k / 26) + 0.5, it = s.item, c = W.grid[Math.floor(k / 26)][k % 26];
       const at = (h, fn) => { const q = G3.project(x, h, y, vi); if (q) fn(q); };
       if (it && (it.t === 'pot' || it.t === 'pan' || it.t === 'tin') && it.c.length) {
-        if (it.st === 'cooking') at(1.55, q => Art.bar(ctx, q.x, q.y, 40, it.p, '#ffb84a'));
-        else if (it.st === 'done' && it.b > 0.25) at(1.6, q => { Art.bar(ctx, q.x, q.y, 40, it.b, '#e8584f'); if (Math.sin(t0 * 14) > 0) otxt(ctx, '!', q.x, q.y - 16, 20, '#ff6a5a'); });
-        else if (it.st === 'done') at(1.6, q => otxt(ctx, '✓', q.x, q.y, 18, '#a8ff9a'));
+        // what is inside, in a little bubble, so you don't have to guess from the soup colour
+        at(1.95, q => contents(ctx, it.c, q.x, q.y - (it.st === 'cooking' || it.st === 'done' ? 14 : 0), BIG, t0));
+        if (it.st === 'cooking') at(1.55, q => Art.bar(ctx, q.x, q.y, BW, it.p, '#ffb84a'));
+        else if (it.st === 'done' && it.b > 0.25) at(1.6, q => { Art.bar(ctx, q.x, q.y, BW, it.b, '#e8584f'); if (Math.sin(t0 * 14) > 0) otxt(ctx, '!', q.x, q.y - 16, 20 * BIG, '#ff6a5a'); });
+        else if (it.st === 'done') at(1.6, q => otxt(ctx, '✓', q.x, q.y, 18 * BIG, '#a8ff9a'));
       }
-      if (it && it.t === 'ing' && it.ch > 0 && it.ch < 1) at(1.3, q => Art.bar(ctx, q.x, q.y, 40, it.ch, '#7cc35a'));
+      if (it && it.t === 'ing' && it.ch > 0 && it.ch < 1) at(1.3, q => Art.bar(ctx, q.x, q.y, BW, it.ch, '#7cc35a'));
       if (c === 'W' && s.n > 0) at(1.35, q => { if (s.p > 0) Art.bar(ctx, q.x, q.y, 40, s.p, '#8ed1fc'); Art.badge(ctx, q.x + 22, q.y - 12, s.n); });
       if ((c === 'P' || c === 'R') && s.n > 1) at(1.25, q => Art.badge(ctx, q.x + 18, q.y - 6, s.n));
       if (it && it.t === 'dplates' && it.n > 1) at(1.2, q => Art.badge(ctx, q.x + 18, q.y - 6, it.n));
@@ -497,29 +511,44 @@ const Render = (() => {
     exploreHud(ctx, E, A, players, view);
   }
   function map3(ctx, M, prog, view) {
-    const t0 = view.t;
-    if (!view.touch) otxt(ctx, t('worldMap'), VW / 2, 40, 34, '#fff6d0');
+    const big = !!view.touch, fs = big ? 26 : 19;
+    if (!big) otxt(ctx, t('worldMap'), VW / 2, 40, 34, '#fff6d0');
+    const sel = M.nodes[M.sel];
     M.nodes.forEach((id, i) => {
       const [x, z] = Scenes.mapXZ(id), open = M.open.includes(id), isK = id[0] === 'k', K = isK ? Kitchen.kdef(id) : Explore.adef(id);
-      const q = G3.project(x, 2.35, z); if (!q) return;
-      otxt(ctx, tr(K.n), q.x, q.y - 8, 16, open ? '#fff' : '#ddd');
-      if (!open) txt(ctx, '🔒', q.x, q.y + 30, 22, '#fff', 'center');
-      const b = G3.project(x, 0, z + 1.2); if (!b) return;
-      if (isK && open) { const st = (prog.stars && prog.stars[id]) || 0; for (let s = 0; s < 3; s++) star(ctx, b.x - 20 + s * 20, b.y, 8, s < st ? '#ffd23a' : 'rgba(255,255,255,.8)', '#a8862a'); }
-      if (!isK && open && prog.areas && prog.areas[id] && prog.areas[id].done) otxt(ctx, '✓', b.x + 26, q.y + 26, 22, '#7fe07f');
+      const q = G3.project(x, 2.2, z); if (!q || q.x < -200 || q.x > VW + 200) return;
+      const on = id === sel || id === view.mapHover;
+      // name on a little sign, so it reads on top of the grass
+      const nm = (open ? '' : '🔒 ') + tr(K.n); ctx.font = f(fs, 700); const w = ctx.measureText(nm).width + fs * 0.9, h = fs * 1.45, y = q.y - 6;
+      rr(ctx, q.x - w / 2, y - h / 2, w, h, h / 2, open ? (on ? 'rgba(255,214,110,.96)' : 'rgba(255,250,242,.92)') : 'rgba(90,80,105,.82)', open ? (on ? '#c07a20' : '#8a6a8f') : '#4a3f58', 2.5);
+      txt(ctx, nm, q.x, y + 1, fs, open ? '#4a3450' : '#eee6f4', 'center', 700);
+      if (id === view.mapNext && open) { const by = y - h / 2 - 14 + Math.sin(view.t * 5) * 4; rr(ctx, q.x - 30, by - 13, 60, 26, 13, '#ff6f9e', '#fff', 2); txt(ctx, t('mapNew'), q.x, by + 1, 15, '#fff', 'center', 700); }
+      const b = G3.project(x, 0, z + 1.25); if (!b) return;
+      if (isK && open) { const st = (prog.stars && prog.stars[id]) || 0, r = big ? 12 : 9; for (let s = 0; s < 3; s++) star(ctx, b.x + (s - 1) * r * 2.3, b.y, r, s < st ? '#ffd23a' : 'rgba(255,255,255,.85)', '#a8862a'); }
+      if (!isK && open && prog.areas && prog.areas[id] && prog.areas[id].done) otxt(ctx, '✓', b.x, b.y, big ? 30 : 22, '#7fe07f');
     });
     mapInfo(ctx, M, prog, view);
   }
   function mapInfo(ctx, M, prog, view) {
-    const t0 = view.t, id = M.nodes[M.sel], isK = id[0] === 'k', K = isK ? Kitchen.kdef(id) : Explore.adef(id), open = M.open.includes(id);
-    const top = !!view.touch, R = VW - (top ? (view.hudR || 0) : 0), Y = top ? 150 + 8 : VH; // Y = bottom edge of the panel
+    const t0 = view.t, id = view.mapHover || M.nodes[M.sel], isK = id[0] === 'k', K = isK ? Kitchen.kdef(id) : Explore.adef(id), open = M.open.includes(id);
+    const head = (isK ? '🍲 ' + t('kitchen') : '🌿 ' + t('area')) + ' · ' + tr(K.n);
+    if (view.touch) { // phones: one slim strip along the bottom, the map gets the rest of the screen
+      const R = VW - 30, H = 92, Y = VH - H - 14; panel(ctx, 30, Y, R - 30, H);
+      txt(ctx, head, 54, Y + 30, 26, '#4a3450', 'left', 700);
+      const sub = !open ? (M.why || t('lockedNode')) : view.host ? t('mapHelpTouch') : t('mapHelpClient');
+      txt(ctx, sub, 54, Y + 66, 20, open ? '#8a6a98' : '#b0506a', 'left', 700);
+      if (isK && open) K.recipes.forEach((r, i) => Art.drawPlate(ctx, RECIPES[r].c, R - 50 - (K.recipes.length - 1 - i) * 84, Y + H / 2, 30, t0));
+      else if (open) Art.drawIng(ctx, K.gift, false, R - 56, Y + H / 2, 22, t0);
+      return;
+    }
+    const R = VW, Y = VH; // Y = bottom edge of the panel
     panel(ctx, 40, Y - 150, R - 80, 136);
-    txt(ctx, (isK ? '🍲 ' + t('kitchen') : '🌿 ' + t('area')) + ' · ' + tr(K.n), 64, Y - 122, 24, '#4a3450', 'left', 700);
+    txt(ctx, head, 64, Y - 122, 24, '#4a3450', 'left', 700);
     txt(ctx, tr(K.d), 64, Y - 88, 17, '#6a5070', 'left', 500);
     if (!open) txt(ctx, M.why || t('lockedNode'), 64, Y - 56, 17, '#b0506a', 'left', 700);
     else if (isK) { txt(ctx, '💡 ' + tr(K.tip), 64, Y - 56, 16, '#6a5070', 'left', 600); K.recipes.forEach((r, i) => Art.drawPlate(ctx, RECIPES[r].c, R - 340 + i * 72, Y - 92, 22, t0)); }
     else { txt(ctx, '✨ ' + t('gift', { i: tr(ING[K.gift].n) }), 64, Y - 56, 16, '#6a5070', 'left', 600); Art.drawIng(ctx, K.gift, false, 64 + ctx.measureText('✨ ' + t('gift', { i: tr(ING[K.gift].n) })).width + 22, Y - 56, 12, t0); A_trials(ctx, K, prog, R - 360, Y - 70, t0); }
-    txt(ctx, top && view.host ? t('mapHelpTouch') : view.host ? t('mapHelp') : t('mapHelpClient'), R - 64, Y - 30, 14, '#a890b0', 'right', 600);
+    txt(ctx, view.host ? t('mapHelp') : t('mapHelpClient'), R - 64, Y - 30, 14, '#a890b0', 'right', 600);
   }
 
   return { kitchen, explore, worldMap, results, FX, T, dlgHits, get VW() { return VW; }, setVW: w => { VW = w; }, VH, otxt, txt, panel, wrap, f, kitchen3, explore3, map3, pchar, nameTag, hud };

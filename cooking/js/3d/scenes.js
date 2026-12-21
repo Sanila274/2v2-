@@ -36,10 +36,16 @@ const Scenes = (() => {
       const want = Math.atan2(p.fx || 0, p.fy == null ? 1 : p.fy);
       let d = want - e.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; e.yaw += d * Math.min(1, (opts && opts.dt || 0.016) * 14);
       e.g.rotation.y = e.yaw;
-      Models.animate(e.model, { t: t + p.slot * 0.37, moving: p.mv, act: p.act, stun: p.stun, held: !!p.held });
+      const dt = opts && opts.dt || 0.016;
+      e.reach = Math.max(0, (e.reach || 0) - dt * 4);
+      Models.animate(e.model, { t: t + p.slot * 0.37, moving: p.mv, act: p.act, stun: p.stun, held: !!p.held, reach: e.reach });
+      // a quick squash when picking up or putting down, and little dust puffs while running
+      const base = opts && opts.scale || 1.2, sq = Math.sin(e.reach * Math.PI) * 0.12; e.model.scale.set(base * (1 + sq * 0.6), base * (1 - sq), base * (1 + sq * 0.6));
+      if (S.puff && p.mv && !G3.low && Math.random() < dt * 6) S.puff(p.x - (p.fx || 0) * 0.25 + (Math.random() - 0.5) * 0.2, 0.06, p.y - (p.fy || 0) * 0.25, { col: '#f4ead8', vy: 0.25, life: 0.45, a: 0.45, s: 1.1, grow: 2 });
       const hk = Models.itemKey(p.held);
-      if (hk !== e.heldKey) { if (e.held) e.g.remove(e.held); e.held = p.held ? Models.item(p.held) : null; if (e.held) { e.held.position.set(0, 0.42, 0.36); e.held.scale.setScalar(0.85); e.g.add(e.held); } e.heldKey = hk; }
-      if (e.held) e.held.position.y = 0.42 + (p.mv ? Math.abs(Math.sin((t + p.slot) * 11)) * 0.03 : 0);
+      if (hk !== e.heldKey && e.heldKey !== undefined) e.reach = 1;
+      if (hk !== e.heldKey) { if (e.held) e.g.remove(e.held); e.held = p.held ? Models.item(p.held) : null; if (e.held) { e.held.position.set(0, 0.46, 0.4); e.held.scale.setScalar(1.05); e.held.userData.pop = 1; e.g.add(e.held); } e.heldKey = hk; }
+      if (e.held) { e.held.position.y = 0.46 + (p.mv ? Math.abs(Math.sin((t + p.slot) * 11)) * 0.03 : 0); const u = e.held.userData; if (u.pop > 0) { u.pop = Math.max(0, u.pop - (opts && opts.dt || 0.016) * 5); e.held.scale.setScalar(1.05 * (1 + Math.sin(u.pop * Math.PI) * 0.35)); } }
       e.g.visible = true;
       if (e.light) e.light.position.set(p.x, 1.6, p.y);
     }
@@ -109,7 +115,7 @@ const Scenes = (() => {
       const crate = K.crates[c];
       const st = { decor: d, hold: group(root, X, 0.8, Z), c, key: '' };
       if (crate) { d.add(mesh(box(0.84, 0.3, 0.84), '#c08a52', 0, 0.15, 0)); d.add(mesh(box(0.86, 0.05, 0.05), '#94683e', 0, 0.2, 0.4)); d.add(mesh(box(0.05, 0.05, 0.86), '#94683e', 0.4, 0.2, 0));
-        [[-0.18, -0.1], [0.16, 0.08], [0, -0.2]].forEach(([a, b]) => { const g = Models.ing(crate, false); g.position.set(a, 0.28, b); g.scale.setScalar(0.85); d.add(g); }); st.hold.position.y = 1.1; }
+        [[-0.2, -0.14, 1.05], [0.2, -0.1, 1.05], [0, 0.12, 1.5]].forEach(([a, b, k]) => { const g = Models.ing(crate, false); g.position.set(a, 0.3, b); g.scale.setScalar(k); d.add(g); }); st.hold.position.y = 1.1; }
       switch (c) {
         case 'C': d.add(mesh(box(0.72, 0.05, 0.56), '#f0d6a8', 0, 0.025, 0)); d.add(mesh(box(0.04, 0.012, 0.22), '#c8ccd8', 0.26, 0.06, -0.08, { ry: 0.3 })); st.hold.position.y = 0.85; break;
         case 'S': case 'F': d.add(mesh(box(0.86, 0.04, 0.86), '#3a3a48', 0, 0.02, 0)); { const r = mesh(torus(0.22, 0.03), '#555566', 0, 0.05, 0, { rx: Math.PI / 2 }); r.material = r.material.clone(); d.add(r); st.burner = r; } st.hold.position.y = 0.86; break;
@@ -123,6 +129,21 @@ const Scenes = (() => {
         case 'B': d.add(mesh(cyl(0.3, 0.26, 0.42, 16), '#6b7a8a', 0, 0.21, 0)); d.add(mesh(cyl(0.31, 0.31, 0.04, 16), '#3a4450', 0, 0.44, 0)); st.hold.position.y = 1.3; break;
       }
       S.st[y * 26 + x] = st;
+    }
+    // a back wall with windows and shelves, so indoor kitchens feel like a room rather than a floating floor
+    if (['cottage', 'ice', 'grove'].includes(K.theme)) {
+      const wc = shade(th.wall, 0.12), win = K.theme === 'ice' ? '#bfe8ff' : K.theme === 'grove' ? '#b8ffcf' : '#ffe2a0';
+      const wall = mesh(box(W.w + 0.6, 2.7, 0.35), wc, W.w / 2, 1.35, -0.18, { receive: true }); root.add(wall); statics.push(wall);
+      const trim = mesh(box(W.w + 0.7, 0.16, 0.42), shade(th.wall, -0.2), W.w / 2, 2.72, -0.16); root.add(trim); statics.push(trim);
+      for (let x = 2.5; x < W.w - 1.5; x += 5.2) {
+        const fr = mesh(box(1.5, 1.0, 0.08), shade(th.wall, -0.3), x, 1.85, 0.0); root.add(fr); statics.push(fr);
+        const gl = mesh(box(1.3, 0.82, 0.06), win, x, 1.85, 0.04, { kind: 'glow', extra: { emissiveIntensity: 0.55 }, shadow: false }); root.add(gl); statics.push(gl);
+        const bar = mesh(box(0.06, 0.82, 0.1), shade(th.wall, -0.3), x, 1.85, 0.06); root.add(bar); statics.push(bar);
+        // a shelf with jars between windows
+        const sx = x + 2.6; if (sx < W.w - 1) { const sh = mesh(box(1.4, 0.08, 0.3), '#a2704a', sx, 1.75, 0.02); root.add(sh); statics.push(sh);
+          ['#e8584f', '#7cc46a', '#ffd27a', '#8ed1fc'].forEach((c, i) => { const j = mesh(cyl(0.1, 0.1, 0.24, 10), c, sx - 0.5 + i * 0.33, 1.91, 0.04); root.add(j); statics.push(j); }); }
+      }
+      if (K.theme === 'grove') for (let x = 0.5; x < W.w; x += 1.6) { const v = mesh(sphere(0.32), '#3f8f6a', x, 2.75, -0.1, { sy: 0.7 }); root.add(v); statics.push(v); }
     }
     G3.bake(statics, root);
     // the outline on the station your chef will use
@@ -155,7 +176,7 @@ const Scenes = (() => {
   function followCam(S, W, players, dt) {
     const F = S.fit, cam = S.camera; if (!players.length) return;
     let x0 = 99, x1 = -99, z0 = 99, z1 = -99; players.forEach(p => { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.y); z1 = Math.max(z1, p.y); });
-    const spread = Math.max(x1 - x0, (z1 - z0) * 1.9), wantW = Math.max(19, spread + 11), dMin = 19 / 0.95;
+    const near = S.near ? 13.5 : 19, spread = Math.max(x1 - x0, (z1 - z0) * 1.9), wantW = Math.max(near, spread + (S.near ? 9 : 11)), dMin = near / 0.95;
     const d = Math.min(F.d, wantW / 0.95), k = F.d > dMin ? Math.max(0, Math.min(1, (d - dMin) / (F.d - dMin))) : 1;
     const half = d * 0.476, cx = Math.max(half - 0.6, Math.min(W.w - half + 0.6, (x0 + x1) / 2)), cz = (z0 + z1) / 2 + 0.4;
     const tx = cx + (F.tx - cx) * k, tz = cz + (F.tz - cz) * k;
@@ -179,7 +200,8 @@ const Scenes = (() => {
     for (const k in S.st) {
       const st = S.st[k], s = W.st[k] || {}, it = s.item;
       const key = Models.itemKey(it);
-      if (key !== st.key) { G3.clear(st.hold); const m = Models.item(it); if (m) st.hold.add(m); st.key = key; }
+      if (key !== st.key) { G3.clear(st.hold); const m = Models.item(it); if (m) { st.hold.add(m); if (st.key !== '' || S.ready) st.pop = 1; } st.key = key; }
+      if (st.pop > 0) { st.pop = Math.max(0, st.pop - dt * 5); const k = 1 + Math.sin(st.pop * Math.PI) * 0.3; st.hold.scale.set(k, 1 + Math.sin(st.pop * Math.PI) * 0.45, k); }
       const cooking = it && (it.st === 'cooking' || it.st === 'done') && it.c && it.c.length;
       if (st.burner) { const hot = cooking && (st.c === 'S' || st.c === 'F'); st.burner.material.color.set(hot ? (Math.sin(t * 10) > 0 ? '#ff7a3a' : '#ffb04a') : '#555566'); }
       if (st.door) st.door.material.emissiveIntensity = cooking && st.c === 'O' ? 0.6 + 0.3 * Math.sin(t * 8) : 0;
@@ -201,7 +223,7 @@ const Scenes = (() => {
     if (S.glows) for (; gi < S.glows.length; gi++) S.glows[gi].intensity = 0;
     syncPlayers(S, players, t, { dt });
     S.hl.forEach((h, i) => { const tg = S.targets && S.targets[i]; h.visible = !!tg; if (tg) { h.position.set(tg[0] + 0.5, tg[2] || 0.83, tg[1] + 0.5); h.scale.setScalar(1 + Math.sin(t * 6) * 0.025); } });
-    followCam(S, W, players, dt);
+    followCam(S, W, players, dt); S.ready = true;
     if (S.pLights) S.pLights.forEach((l, i) => { const p = players[i]; l.intensity = p ? 7 : 0; if (p) l.position.set(p.x, 1.5, p.y); });
     // spray
     players.forEach(p => { if (p.act === 'spray' && Math.random() < dt * 40) S.puff(p.x + p.fx * 0.5, 0.55, p.y + p.fy * 0.5, { col: '#eef6ff', vx: p.fx * 3 + (Math.random() - 0.5), vz: p.fy * 3 + (Math.random() - 0.5), vy: 0.3, life: 0.6, a: 0.8, s: 1.6 });
@@ -332,7 +354,7 @@ const Scenes = (() => {
     const scene = new THREE.Scene(); scene.background = new THREE.Color('#bfe6ff'); scene.fog = new THREE.Fog('#bfe6ff', 30, 60);
     const root = group(scene);
     const S = { kind: 'map', scene, root, pl: new Map(), nodes: {}, key: '' };
-    const L = lights(scene, { shadow: 2048 }); L.sun.position.set(-8, 16, 10);
+    const L = lights(scene, { shadow: G3.low ? 1024 : 2048 }); L.sun.position.set(-8, 16, 10);
     root.add(mesh(new THREE.PlaneGeometry(120, 120), '#7cc6e8', 0, -0.3, 0, { rx: -Math.PI / 2, shadow: false }));
     const isl = mesh(cyl(16, 17, 0.6, 48), '#a6d488', 0, -0.25, 0, { sz: 0.62, receive: true }); isl.receiveShadow = true; root.add(isl);
     root.add(mesh(cyl(17.2, 17.6, 0.35, 48), '#ecd7a4', 0, -0.32, 0, { sz: 0.63, shadow: false }));
@@ -360,20 +382,48 @@ const Scenes = (() => {
       const ring = mesh(torus(1.15, 0.07), '#ffe27a', 0, 0.12, 0, { rx: Math.PI / 2, kind: 'glow', shadow: false }); g.add(ring);
       S.nodes[id] = { g, lit, grey, ring, isK };
     });
+    // a little flag on the next place to play
+    S.flag = group(root); S.flag.add(mesh(cyl(0.035, 0.035, 1.5, 6), '#8a6040', 0, 0.75, 0)); { const f = mesh(box(0.55, 0.34, 0.03), '#ff8fb1', 0.29, 1.3, 0, { shadow: false }); S.flag.add(f); S.flagCloth = f; }
     S.camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 200);
-    S.camera.position.set(0, 21, 17.5); S.camera.lookAt(0, 0, 1.6);
+    // the camera follows the chefs along the path; drag to look around (S.pan), it drifts back when you pick a place
+    S.cam = null; S.pan = 0; S.panT = 0; S.u = null; S.hover = null;
+    const xs = PATH.map(id => mapXZ(id)[0]); S.minX = Math.min(...xs); S.maxX = Math.max(...xs);
     particles(S);
     return S;
   }
-  function updateMap(S, M, players, t, dt) {
-    PATH.forEach(id => { const N = S.nodes[id]; if (!N) return; const shown = M.nodes.includes(id), open = M.open.includes(id), sel = M.nodes[M.sel] === id;
-      N.g.visible = shown; N.lit.visible = open; N.grey.visible = !open; N.ring.visible = sel;
-      N.g.position.y = sel ? Math.abs(Math.sin(t * 4)) * 0.15 : 0; N.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.05);
+  // where along the path a place is (0..1)
+  const pathU = id => PATH.indexOf(id) / (PATH.length - 1);
+  function updateMap(S, M, players, t, dt, o) {
+    o = o || {};
+    const sel = M.nodes[M.sel], next = o.next;
+    PATH.forEach(id => { const N = S.nodes[id]; if (!N) return; const shown = M.nodes.includes(id), open = M.open.includes(id), on = sel === id, hv = S.hover === id;
+      N.g.visible = shown; N.lit.visible = open; N.grey.visible = !open; N.ring.visible = on || hv;
+      N.g.position.y = on ? Math.abs(Math.sin(t * 4)) * 0.15 : 0; N.ring.scale.setScalar((hv && !on ? 1.08 : 1) + Math.sin(t * 4) * 0.05);
+      const k = Math.min(1, dt * 10), want = hv ? 1.18 : on ? 1.1 : 1; N.lit.scale.setScalar(N.lit.scale.x + (want - N.lit.scale.x) * k); N.grey.scale.copy(N.lit.scale);
       if (N.isK && open && Math.random() < dt * 1.5) S.puff(N.g.position.x + 0.3, 1.8, N.g.position.z - 0.1, { col: '#ffffff', vy: 0.5, life: 2, a: 0.6, s: 1.6 }); });
+    S.flag.visible = !!next && next !== sel; if (next) { const [fx, fz] = mapXZ(next); S.flag.position.set(fx + 0.75, 0, fz - 0.55); S.flagCloth.rotation.y = Math.sin(t * 3) * 0.25; S.flagCloth.position.y = 1.3 + Math.sin(t * 5) * 0.02; }
     S.clouds.forEach((c, i) => { c.position.x += dt * 0.5; if (c.position.x > 22) c.position.x = -22; });
-    const [sx, sz] = mapXZ(M.nodes[M.sel]);
-    const ps = players.map((p, i) => ({ slot: p.slot, ch: p.ch, x: sx - 1.2 - (i % 2) * 0.6, y: sz + 0.9 + Math.floor(i / 2) * 0.5, fx: 0, fy: 1, mv: 1 }));
-    syncPlayers(S, ps, t, { dt });
+    // the chefs walk along the stone path to the place you picked
+    const curve = S.curve || (S.curve = new (T3().CatmullRomCurve3)(PATH.map(id => { const [x, z] = mapXZ(id); return new (T3().Vector3)(x, 0, z); })));
+    const goal = pathU(sel); if (S.u == null) S.u = goal;
+    const step = dt * 0.55, moving = Math.abs(goal - S.u) > 0.002; S.u += Math.max(-step, Math.min(step, goal - S.u));
+    const dir = Math.sign(goal - S.u) || 1;
+    const ps = players.map((p, i) => { const u = Math.max(0, Math.min(1, S.u - dir * i * 0.018)), q = curve.getPoint(u), tg = curve.getTangent(u);
+      const side = moving ? 0 : (i % 2 ? 0.55 : -0.55) * (i < 2 ? 1 : 1.6);
+      return { slot: p.slot, ch: p.ch, x: q.x - 1.0 + side * 0.3 + (moving ? 0 : -0.25), y: q.z + 1.05 + (moving ? 0 : Math.floor(i / 2) * 0.45), fx: moving ? tg.x * dir : 0, fy: moving ? tg.z * dir : 1, mv: moving ? 1 : 0, act: !moving && o.cheer ? 'cheer' : null }; });
+    syncPlayers(S, ps, t, { dt, scale: 1.35 });
+    // camera
+    const cw = o.near ? 19 : 24; // how many tiles across the view should show
+    const D = cw / (2 * Math.tan(17 * Math.PI / 180) * S.camera.aspect) / 1;
+    const half = cw * 0.2, lo = S.minX + half, hi = S.maxX - half;
+    const chefX = curve.getPoint(S.u).x;
+    S.panT = Math.max(0, S.panT - dt); if (S.panT <= 0) S.pan *= Math.max(0, 1 - dt * 2.5);
+    const clampX = x => lo > hi ? (S.minX + S.maxX) / 2 : Math.max(lo, Math.min(hi, x));
+    const tx = clampX(chefX + S.pan); if (S.panT > 0) S.pan = tx - chefX; // don't drag past the ends
+    if (!S.cam) S.cam = { x: tx }; S.cam.x += (tx - S.cam.x) * Math.min(1, dt * (S.panT > 0 ? 18 : 4));
+    const tilt = 60 * Math.PI / 180, cz = o.near ? 1.9 : 0.8;
+    S.camera.position.set(S.cam.x, Math.sin(tilt) * D, cz + Math.cos(tilt) * D); S.camera.lookAt(S.cam.x, 0, cz);
+    S.unitsPerPx = cw / (o.vw || 1280);
     S.stepParts(dt);
   }
 
